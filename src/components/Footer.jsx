@@ -164,15 +164,6 @@ export default function Footer() {
                 </a>
               </div>
               <div className="flex items-center gap-3">
-                <i className="ri-mail-line text-amber-400"></i>
-                <a
-                  href={`mailto:${siteSettings.email}`}
-                  className="text-gray-400 hover:text-amber-400 transition-colors text-sm"
-                >
-                  {siteSettings.email}
-                </a>
-              </div>
-              <div className="flex items-center gap-3">
                 <i className="ri-whatsapp-line text-amber-400"></i>
                 <a
                   href={`https://wa.me/${siteSettings.whatsapp.replace(/\D/g, '')}`}

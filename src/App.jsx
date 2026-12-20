@@ -1,4 +1,5 @@
 import { BrowserRouter } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { AppRoutes } from "./router";
 import { TranslationProvider } from "./hooks/useTranslation.jsx";
 import { AuthProvider } from "./hooks/useAuth.jsx";
@@ -11,19 +12,32 @@ function ScrollHandler() {
   return null;
 }
 
+function AppShell() {
+  const location = useLocation();
+  const isAdmin = location.pathname.startsWith('/admin');
+
+  if (isAdmin) {
+    return <main className="min-h-screen"><AppRoutes /></main>;
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="flex-grow">
+        <AppRoutes />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 function App() {
   return (
     <TranslationProvider>
       <AuthProvider>
         <BrowserRouter basename={__BASE_PATH__}>
           <ScrollHandler />
-          <div className="min-h-screen flex flex-col">
-            <Navbar />
-            <main className="flex-grow">
-              <AppRoutes />
-            </main>
-            <Footer />
-          </div>
+          <AppShell />
         </BrowserRouter>
       </AuthProvider>
     </TranslationProvider>

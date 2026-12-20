@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { supabase } from '../../lib/supabase';
 import { siteSettings } from '../../config/settings';
+import Select from 'react-select';
 
 function Contact() {
   const { t, locale } = useTranslation();
@@ -17,6 +18,13 @@ function Contact() {
   const [submitting, setSubmitting] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [imageFile, setImageFile] = useState(null);
+  const subjects = [
+    'Demande de prière', 'Renseignement général', 'Programme', 'Événement', 'Communauté',
+    'Rendez-vous pastoral', 'Baptême', 'Mariage', 'Accompagnement', 'Bénévolat',
+    'Partenariat', 'Média', 'Témoignage', 'Inscription', 'Don', 'Location de salle',
+    'Formation', 'Jeunesse', 'Enfants', 'Couples', 'Hommes', 'Femmes', 'Seniors',
+    'Mission', 'Musique', 'Technique', 'Transport', 'Visite', 'Autre', 'Urgent',
+  ];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -141,17 +149,6 @@ function Contact() {
                   </div>
                   <div className="flex items-start gap-4">
                     <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                      <i className="ri-mail-line text-amber-600 text-xl"></i>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900 text-sm mb-1">{t('common.email')}</h3>
-                      <a href={`mailto:${siteSettings.email}`} className="text-gray-500 text-sm hover:text-amber-600 transition-colors">
-                        {siteSettings.email}
-                      </a>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
                       <i className="ri-whatsapp-line text-amber-600 text-xl"></i>
                     </div>
                     <div>
@@ -268,21 +265,20 @@ function Contact() {
                       value={formData.phone}
                       onChange={handleChange}
                       className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm transition-all"
-                      placeholder="+33 1 23 45 67 89"
+                      placeholder="+225 05 65 14 03 59"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
                       {t('common.subject')}
                     </label>
-                    <input
-                      type="text"
-                      name="subject"
-                      value={formData.subject}
-                      onChange={handleChange}
+                    <Select
+                      options={subjects.map((subject) => ({ value: subject, label: subject }))}
+                      value={formData.subject ? { value: formData.subject, label: formData.subject } : null}
+                      onChange={(option) => setFormData((prev) => ({ ...prev, subject: option?.value || '' }))}
+                      placeholder="Sélectionnez un sujet"
+                      isSearchable
                       required
-                      className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm transition-all"
-                      placeholder={t('common.subject')}
                     />
                   </div>
                   <div>

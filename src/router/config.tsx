@@ -23,6 +23,7 @@ import AdminVideos from "../pages/admin/videos/page.jsx";
 import AdminTestimonials from "../pages/admin/testimonials/page.jsx";
 import AdminSettings from "../pages/admin/settings/page.jsx";
 import AdminUsers from "../pages/admin/users/page.jsx";
+import AdminMembers from "../pages/admin/members/page.jsx";
 import SetupAdmin from "../pages/setup-admin/page.jsx";
 import ResetPassword from "../pages/reset-password/page.jsx";
 
@@ -96,6 +97,7 @@ const routes: RouteObject[] = [
       { path: "videos", element: <AdminVideos /> },
       { path: "testimonials", element: <AdminTestimonials /> },
       { path: "users", element: <AdminUsers /> },
+      { path: "members", element: <AdminMembers /> },
       { path: "settings", element: <AdminSettings /> },
     ],
   },

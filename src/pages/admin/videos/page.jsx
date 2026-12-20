@@ -4,6 +4,7 @@ import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
 import { useToast } from '../../../hooks/useToast';
+import RichTextEditor from '../../../components/base/RichTextEditor.jsx';
 
 export default function AdminVideos() {
   const { t } = useTranslation();
@@ -138,7 +139,7 @@ export default function AdminVideos() {
                 <input type="text" placeholder={t('common.category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
                 <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
               </div>
-              <textarea placeholder={t('common.description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200 resize-none" style={{ borderColor: '#E5E7EB' }} />
+              <RichTextEditor value={form.description} onChange={(value) => setForm({ ...form, description: value })} placeholder={t('common.description')} />
               <div className="flex gap-2">
                 <button type="submit" disabled={submitting} className="px-4 py-2 rounded-md text-white text-sm font-medium whitespace-nowrap" style={{ backgroundColor: siteSettings.colors.primary, cursor: 'pointer' }}>
                   {submitting ? t('common.loading') : t('common.save')}

@@ -4,6 +4,7 @@ import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
 import { useToast } from '../../../hooks/useToast';
+import RichTextEditor from '../../../components/base/RichTextEditor.jsx';
 
 export default function AdminMessages() {
   const { t } = useTranslation();
@@ -186,16 +187,7 @@ export default function AdminMessages() {
             <form onSubmit={handleReply} className="space-y-3">
               <div>
                 <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.reply')}</label>
-                <textarea
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  rows={4}
-                  maxLength={500}
-                  className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200 resize-none"
-                  style={{ borderColor: '#E5E7EB' }}
-                  placeholder={t('common.reply') + '...'}
-                />
-                <p className="text-xs mt-1 text-right" style={{ color: siteSettings.colors.textLight }}>{reply.length}/500</p>
+                <RichTextEditor value={reply} onChange={setReply} placeholder={t('common.reply') + '...'} />
               </div>
               <div className="flex gap-2">
                 <button

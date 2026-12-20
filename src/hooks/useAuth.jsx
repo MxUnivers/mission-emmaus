@@ -108,8 +108,10 @@ export function AuthProvider({ children }) {
     }
   }, [user, fetchProfile]);
 
+  const isAdmin = ['superadmin', 'admin', 'support', 'editor'].includes(role);
+
   return (
-    <AuthContext.Provider value={{ user, role, loading, login, register, logout, refreshRole, isAdmin: role === 'admin' }}>
+    <AuthContext.Provider value={{ user, role, loading, login, register, logout, refreshRole, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

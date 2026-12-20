@@ -74,6 +74,7 @@ export default function AdminLayout() {
     { path: '/admin/videos', icon: 'ri-video-line', label: t('admin.videos') },
     { path: '/admin/testimonials', icon: 'ri-chat-quote-line', label: t('admin.testimonials') },
     { path: '/admin/users', icon: 'ri-shield-user-line', label: 'Administrateurs' },
+    { path: '/admin/members', icon: 'ri-user-follow-line', label: 'Membres' },
     { path: '/admin/settings', icon: 'ri-settings-3-line', label: t('admin.settings') },
   ];
 

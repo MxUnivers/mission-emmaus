@@ -24,17 +24,20 @@ export const siteSettings = {
   },
   
   // Contact
-  phone: "+33 1 23 45 67 89",
-  email: "contact@emmaus.fr",
-  whatsapp: "+33 6 12 34 56 78",
-  address: "123 Rue de la Foi, 75001 Paris, France",
+  phone: "+225 05 65 14 03 59",
+  phones: ["+225 05 65 14 03 59"],
+  // L’adresse e-mail reste volontairement côté serveur et n’est pas rendue publique.
+  whatsapp: "+225 05 65 14 03 59",
+  address: "AIBS Business School, Cocody Danga, Abidjan, Côte d’Ivoire",
   
   // Réseaux sociaux
   social: {
-    facebook: "https://facebook.com/emmaus",
-    instagram: "https://instagram.com/emmaus",
-    youtube: "https://youtube.com/emmaus",
-    twitter: "https://twitter.com/emmaus",
+    facebook: "",
+    instagram: "",
+    youtube: "",
+    twitter: "",
+    x: "",
+    tiktok: "",
   },
   
   // Horaires du culte principal
@@ -45,7 +48,7 @@ export const siteSettings = {
   
   // Footer
   footer: {
-    copyright: "2024 Emmaüs Église Chrétienne. Tous droits réservés.",
+    copyright: "Emmaüs. Tous droits réservés.",
     slogan: "Proclamer Christ, Édifier des disciples",
   },
   
