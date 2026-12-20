@@ -1,0 +1,134 @@
+import { Router } from 'express';
+import { auth, requireRole } from '../middleware/auth.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
+
+/**
+ * Fabrique CRUD standard avec i18n.
+ * - Lecture publique (GET), écriture réservée admin/éditeur.
+ * - ?lang=fr résout les objets { fr, en... } en strings ; ?lang=raw pour l'admin.
+ */
+export function makeCrud({
+  model,
+  translatable = [],
+  defaultSort = { createdAt: -1 },
+  searchFields = [],
+  publishedField = null, // ex 'isPublished' / 'isActive' : ?published=true filtre côté public
+  populate = null,
+  dateField = null, // ex 'date' : active ?upcoming=true / ?past=true (priorité d'affichage)
+  softDeleteField = null,
+}) {
+  const r = Router();
+
+  r.get(
+    '/',
+    asyncHandler(async (req, res) => {
+      const { page, limit, skip } = getPagination(req);
+      const filter = {};
+      if (softDeleteField) {
+        // Les contenus archivés ne sont jamais exposés à une lecture publique.
+        // Un écran admin peut demander includeDeleted après authentification.
+        const wantsDeleted = req.query.includeDeleted === 'true' && req.headers.authorization;
+        filter[softDeleteField] = wantsDeleted ? { $in: [true, false] } : false;
+      }
+      if (publishedField && req.query.published !== undefined) {
+        filter[publishedField] = req.query.published === 'true';
+      } else if (publishedField && !req.user) {
+        // Lecture publique : par défaut on peut tout renvoyer, le front filtre.
+        // Décommentez pour ne renvoyer que les publiés en public :
+        // filter[publishedField] = true;
+      }
+      if (req.query.search && searchFields.length) {
+        const s = String(req.query.search);
+        filter.$or = searchFields.map((f) => ({ [f]: { $regex: s, $options: 'i' } }));
+      }
+      // Filtres génériques directs (?category=, ?status=, ?folder=...)
+      for (const [k, v] of Object.entries(req.query)) {
+        if (['page', 'limit', 'search', 'lang', 'sort', 'published', 'upcoming', 'past'].includes(k)) continue;
+        if (v !== '' && v !== undefined) filter[k] = v;
+      }
+      // Priorité d'affichage par date : ?upcoming=true (date >= aujourd'hui) / ?past=true
+      if (dateField && (req.query.upcoming === 'true' || req.query.past === 'true')) {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        filter[dateField] = req.query.upcoming === 'true' ? { $gte: startOfToday } : { $lt: startOfToday };
+      }
+      let sort = defaultSort;
+      if (req.query.sort) {
+        sort = {};
+        for (const f of String(req.query.sort).split(',')) {
+          if (!f) continue;
+          sort[f.startsWith('-') ? f.slice(1) : f] = f.startsWith('-') ? -1 : 1;
+        }
+      }
+      let q = model.find(filter).sort(sort).skip(skip).limit(limit);
+      if (populate) q = q.populate(populate);
+      const [items, total] = await Promise.all([q.lean(), model.countDocuments(filter)]);
+      paginated(res, { items, total, page, limit }, req);
+    })
+  );
+
+  r.get(
+    '/:id',
+    asyncHandler(async (req, res) => {
+      let q = model.findById(req.params.id);
+      if (populate) q = q.populate(populate);
+      const doc = await q.lean();
+      if (!doc) return res.status(404).json({ message: 'Introuvable' });
+      sendLocalized(res, doc, req);
+    })
+  );
+
+  r.post(
+    '/',
+    auth,
+    requireRole('admin', 'editor'),
+    asyncHandler(async (req, res) => {
+      const doc = await model.create(normalizeBody(req.body, translatable));
+      sendLocalized(res, doc, req, 201);
+    })
+  );
+
+  const update = asyncHandler(async (req, res) => {
+    const doc = await model.findByIdAndUpdate(req.params.id, normalizeBody(req.body, translatable), {
+      new: true,
+      runValidators: true,
+    });
+    if (!doc) return res.status(404).json({ message: 'Introuvable' });
+    sendLocalized(res, doc, req);
+  });
+  r.put('/:id', auth, requireRole('admin', 'editor'), update);
+  r.patch('/:id', auth, requireRole('admin', 'editor'), update);
+
+  r.delete(
+    '/:id',
+    auth,
+    requireRole('admin'),
+    asyncHandler(async (req, res) => {
+      const doc = softDeleteField
+        ? await model.findByIdAndUpdate(req.params.id, { [softDeleteField]: true, deletedAt: new Date() }, { new: true })
+        : await model.findByIdAndDelete(req.params.id);
+      if (!doc) return res.status(404).json({ message: 'Introuvable' });
+      res.json({ message: softDeleteField ? 'Archivé' : 'Supprimé' });
+    })
+  );
+
+  if (softDeleteField) {
+    r.post(
+      '/:id/restore',
+      auth,
+      requireRole('superadmin', 'admin'),
+      asyncHandler(async (req, res) => {
+        const doc = await model.findByIdAndUpdate(
+          req.params.id,
+          { [softDeleteField]: false, deletedAt: null },
+          { new: true, runValidators: true }
+        );
+        if (!doc) return res.status(404).json({ message: 'Introuvable' });
+        sendLocalized(res, doc, req);
+      })
+    );
+  }
+
+  return r;
+}
