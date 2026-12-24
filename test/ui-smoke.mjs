@@ -35,7 +35,8 @@ try {
   await new Promise(resolve=>portProbe.close(resolve));
   Object.assign(process.env,{NODE_ENV:'test',MONGO_URI:uri,JWT_SECRET:randomBytes(48).toString('hex'),
     REDIS_URL:'',SMTP_HOST:'',MAIL_FROM:'',IMAGEKIT_PUBLIC_KEY:'test-public',IMAGEKIT_PRIVATE_KEY:'test-private',
-    IMAGEKIT_URL_ENDPOINT:'https://example.test',FRONTEND_URL:'http://127.0.0.1:'+webPort,BASE_PATH:'/'});
+    IMAGEKIT_URL_ENDPOINT:'https://example.test',FRONTEND_URL:'http://127.0.0.1:'+webPort,
+    CORS_ORIGINS:'http://127.0.0.1:'+webPort,BASE_PATH:'/'});
   const {createApp}=await import('../../mission-emmaus-api/src/app.js');
   const {User}=await import('../../mission-emmaus-api/src/models/User.js');
   const {SiteSettings}=await import('../../mission-emmaus-api/src/models/SiteSettings.js');
