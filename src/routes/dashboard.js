@@ -10,6 +10,7 @@ import { User } from '../models/User.js';
 import { CommunityRegistration } from '../models/CommunityRegistration.js';
 import { ProgramAppointment } from '../models/ProgramAppointment.js';
 import { auth, requireRole } from '../middleware/auth.js';
+import { privateCache } from '../middleware/privateCache.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 const router = Router();
@@ -19,6 +20,7 @@ router.get(
   '/',
   auth,
   requireRole('superadmin', 'admin', 'support', 'editor'),
+  privateCache,
   asyncHandler(async (req, res) => {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);

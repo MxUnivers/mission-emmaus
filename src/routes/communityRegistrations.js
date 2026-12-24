@@ -3,6 +3,7 @@ import { body, validationResult } from 'express-validator';
 import { CommunityRegistration } from '../models/CommunityRegistration.js';
 import { Community } from '../models/Community.js';
 import { auth, requireRole } from '../middleware/auth.js';
+import { privateCache } from '../middleware/privateCache.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
 
@@ -20,7 +21,7 @@ router.post('/', [body('community').isMongoId(), body('firstName').trim().notEmp
   res.status(201).json({ message: 'Demande envoyée', id: registration._id });
 }));
 
-router.get('/', auth, requireRole('superadmin', 'admin', 'support'), asyncHandler(async (req, res) => {
+router.get('/', auth, requireRole('superadmin', 'admin', 'support'), privateCache, asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req, { page: 1, limit: 25 });
   const filter = {};
   if (req.query.status) filter.status = req.query.status;

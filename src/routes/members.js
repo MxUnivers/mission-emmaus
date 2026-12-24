@@ -1,4 +1,5 @@
 import { enqueue } from '../services/mail.js';
+import { privateCache } from '../middleware/privateCache.js';
 import { Router } from 'express';
 import { User } from '../models/User.js';
 import { auth, requireRole } from '../middleware/auth.js';
@@ -6,7 +7,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
 
 const router = Router();
-router.use(auth, requireRole('superadmin', 'admin', 'support'));
+router.use(auth, requireRole('superadmin', 'admin', 'support'), privateCache);
 
 router.get('/', asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req, { page: 1, limit: 25 });

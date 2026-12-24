@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { ContentComment } from '../models/ContentComment.js';
 import { auth, requireRole } from '../middleware/auth.js';
+import { privateCache } from '../middleware/privateCache.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
 
@@ -23,7 +24,7 @@ router.post('/', [body('resourceType').isIn(['video', 'gallery']), body('resourc
   res.status(201).json({ message: 'Commentaire envoyé pour modération', id: item._id });
 }));
 
-router.get('/moderation', auth, requireRole('superadmin', 'admin', 'support'), asyncHandler(async (req, res) => {
+router.get('/moderation', auth, requireRole('superadmin', 'admin', 'support'), privateCache, asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req, { page: 1, limit: 25 });
   const filter = req.query.status ? { status: req.query.status } : {};
   const [data, total] = await Promise.all([
