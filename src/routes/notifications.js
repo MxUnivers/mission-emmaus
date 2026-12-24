@@ -41,6 +41,9 @@ router.get('/stream',(req,res)=>{
   liveEvents.on('publication',send);
   const heartbeat=setInterval(()=>res.write(': heartbeat\n\n'),20000);
   const lifetime=setTimeout(()=>res.end(),300000);
-  req.on('close',()=>{clearInterval(heartbeat);clearTimeout(lifetime);liveEvents.off('publication',send);});
+  heartbeat.unref();lifetime.unref();
+  const cleanup=()=>{clearInterval(heartbeat);clearTimeout(lifetime);liveEvents.off('publication',send);};
+  res.once('close',cleanup);
+  req.once('aborted',cleanup);
 });
 export default router;

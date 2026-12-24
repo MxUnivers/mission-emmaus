@@ -1,4 +1,4 @@
-import { connectLive, closeLive } from './live.js';
+import { connectLive, closeLive, liveReady } from './live.js';
 import { createClient } from 'redis';
 let client;
 export async function connectRedis() {
@@ -23,4 +23,5 @@ export async function cached(key,load,ttl=30) {
 export async function invalidateCache() {
   if(client?.isReady) await client.incr('emmaus:version').catch(()=>{});
 }
+export function redisReady(){return Boolean(client?.isReady && liveReady());}
 export async function closeRedis() {await closeLive();if(client?.isOpen) await client.quit();}

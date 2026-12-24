@@ -1,7 +1,7 @@
 import notificationsRoutes from './routes/notifications.js';
 import newsletterRoutes from './routes/newsletter.js';
 import accountRoutes from './routes/account.js';
-import { invalidateCache, cached } from './services/redis.js';
+import { invalidateCache, cached, redisReady } from './services/redis.js';
 import uploadsRoutes from './routes/uploads.js';
 import express from 'express';
 import cors from 'cors';
@@ -74,7 +74,9 @@ export function createApp() {
   });
 
   app.get('/api/ready', (_req,res)=>{
-    const ready=Array.isArray(app.locals.missingCollections) && app.locals.missingCollections.length===0;
+    const databaseReady=Array.isArray(app.locals.missingCollections) && app.locals.missingCollections.length===0;
+    const cacheReady=process.env.REDIS_URL ? redisReady() : process.env.NODE_ENV!=='production';
+    const ready=databaseReady && cacheReady;
     res.status(ready?200:503).json({ready});
   });
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));

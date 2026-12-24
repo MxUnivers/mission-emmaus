@@ -21,7 +21,7 @@ npm start
 
 Le seed complet utilise les fichiers de démonstration du dossier voisin `mission-emmaus-web`. Conserver les deux projets côte à côte lors de son exécution. Ne pas utiliser le seed destructif en production.
 
-L’API expose `/api/health` pour la santé du processus et `/api/ready` pour la présence des collections. Si le quota MongoDB empêche leur création, corriger la capacité du cluster avant le déploiement complet. Le mode facultatif `ALLOW_PARTIAL_DATABASE=true` permet de démarrer avec les collections existantes, suspend l’envoi des e-mails et laisse `/api/ready` en erreur 503. Les fonctionnalités qui nécessitent les collections absentes restent indisponibles.
+L’API expose `/api/health` pour la santé du processus et `/api/ready` pour les collections et Redis. En production, Redis doit être configuré et connecté pour que l’API soit prête. Si le quota MongoDB empêche la création des collections, corriger la capacité du cluster avant le déploiement complet. Le mode facultatif `ALLOW_PARTIAL_DATABASE=true` permet de démarrer avec les collections existantes, suspend l’envoi des e-mails et laisse `/api/ready` en erreur 503. Les fonctionnalités qui nécessitent les collections absentes restent indisponibles.
 
 Le conteneur se construit avec `docker build -t mission-emmaus-api .` depuis ce dossier. Fournir les variables à l’exécution. Pour les notifications en direct, autoriser les flux HTTP longs vers `/api/notifications/stream` et désactiver la mise en tampon de ce chemin sur le proxy.
 
@@ -41,3 +41,9 @@ Publier le contenu de `out/` sur l’hébergement statique. Configurer les route
 Se connecter avec un compte administrateur. Les menus permettent de gérer les pages et leurs langues, les paramètres du site, les comptes, messages, demandes, abonnés, programmes, communautés, événements, vidéos et galeries. Une galerie accepte au maximum dix photos et peut être liée à un événement. Les fichiers et médias sont envoyés à ImageKit.
 
 Les notifications de contact sont envoyées aux comptes de gestion actifs ayant leurs notifications e-mail activées. Les abonnements à la newsletter nécessitent une confirmation par e-mail. Les publications alimentent les notifications des utilisateurs connectés et les envois aux abonnés confirmés. Le worker SMTP réessaie les envois en échec.
+
+## Vérifications locales
+
+`npm run test:integration` lance un MongoDB et un serveur SMTP temporaires sur la boucle locale. Le premier lancement télécharge un binaire MongoDB volumineux. Un binaire compatible déjà installé peut être indiqué avec `MONGOMS_SYSTEM_BINARY`.
+
+Depuis le dossier du site, `npm run test:ui` vérifie les parcours administrateur dans Chrome ou Chromium sur écran mobile et ordinateur. Les dépendances des deux projets doivent être installées côte à côte. Définir `CHROME_PATH` si le navigateur n’est pas dans un emplacement courant. Les tests utilisent une base temporaire locale et bloquent les requêtes du navigateur vers les domaines externes.
