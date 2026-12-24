@@ -14,6 +14,7 @@ const bindings = {
   'about.pastor':['about.pastor','title'], 'about.pastorBio1':['about.pastor','content'],
   'about.pastorBio2':['about.pastor','content2'], 'about.pastorBio3':['about.pastor','content3'],
   'about.goals':['about.goals','title'], 'about.goalsList':['about.goals','items'],
+  'contact.info':['contact.info','title'],
   'programs.ctaTitle':['programs.cta','title'], 'programs.ctaSubtitle':['programs.cta','content'],
   'communities.intro':['communities.intro','content'],
   'videos.subscribeTitle':['videos.subscribe','title'], 'videos.subscribeDesc':['videos.subscribe','content']
@@ -21,11 +22,20 @@ const bindings = {
 export function TranslationProvider({children}) {
   const [lang,setLang]=useState('fr');
   const [blocks,setBlocks]=useState({});
+  const [settingsVersion,setSettingsVersion]=useState(0);
+  const refreshSettings=useCallback(()=>setSettingsVersion(v=>v+1),[]);
   useEffect(() => {
     let live=true;
-    apiFetch('/api/pages?published=true&limit=100',{lang,anonymous:true}).then(r => {
-      if(live) setBlocks(Object.fromEntries((r.data || []).map(b=>[b.key,b])));
-    }).catch(() => { if(live) setBlocks({}); });
+    setBlocks({});
+    async function load(){
+      const blocks=[];
+      for(let page=1,pages=1;live && page<=pages;page++){
+        const r=await apiFetch('/api/pages?published=true&limit=100&page='+page,{lang,anonymous:true});
+        blocks.push(...(r.data || []));pages=r.pagination?.pages || 1;
+      }
+      if(live)setBlocks(Object.fromEntries(blocks.map(b=>[b.key,b])));
+    }
+    load().catch(() => { if(live) setBlocks({}); });
     return () => {live=false;};
   },[lang]);
   const t=useCallback(key => {
@@ -40,6 +50,6 @@ export function TranslationProvider({children}) {
     return fallback || key;
   },[lang,blocks]);
   const changeLang=useCallback(l=>{setLang(l);document.documentElement.lang=l;},[]);
-  return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks}}>{children}</TranslationContext.Provider>;
+  return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks,settingsVersion,refreshSettings}}>{children}</TranslationContext.Provider>;
 }
 export function useTranslation() { return useContext(TranslationContext); }

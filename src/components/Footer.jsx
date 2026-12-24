@@ -1,10 +1,10 @@
 import { useNavigate, Link } from 'react-router-dom';
-import { siteSettings } from '../config/settings';
+import { siteSettings, contactValues } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 
 export default function Footer() {
   const navigate=useNavigate();
-  const { t, lang, changeLang } = useTranslation();
+  const { t, lang, changeLang, blocks } = useTranslation();
 
   const languages = [
     { code: 'fr', flag: '🇫🇷' },
@@ -49,8 +49,10 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-inherit opacity-80 text-sm leading-relaxed mb-4">
-              {siteSettings.footerAbout || t('footer.aboutText')}
+              {blocks['footer.about']?.content || siteSettings.footerAbout || t('footer.aboutText')}
             </p>
+            {siteSettings.footerAbout && blocks['footer.about']?.content && siteSettings.footerAbout!==blocks['footer.about'].content &&
+              <p className="text-sm opacity-80">{siteSettings.footerAbout}</p>}
             <div className="flex gap-3">
               {['x','tiktok'].filter(k=>siteSettings.social[k]).map(k=><a key={k} href={siteSettings.social[k]} target="_blank" rel="noopener noreferrer" className="text-sm underline">{k}</a>)}
               {siteSettings.social.facebook && (
@@ -151,42 +153,16 @@ export default function Footer() {
               {t('footer.contact')}
             </h4>
             <div className="space-y-3">
-              {(siteSettings.addresses || []).filter(Boolean).map((a,i)=><p key={i} className="text-sm">{a}</p>)}
-              {(siteSettings.phones || []).filter(Boolean).map((n,i)=><a key={i} className="block text-sm underline" href={'tel:'+n}>{n}</a>)}
-              {(siteSettings.whatsappNumbers || []).filter(Boolean).map((n,i)=><a key={i} className="block text-sm underline" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+n.replace(/\D/g,'')}>WhatsApp {n}</a>)}
-              <div className="flex items-start gap-3">
-                <i className="ri-map-pin-line text-amber-400 mt-0.5"></i>
-                <span className="text-inherit opacity-80 text-sm">
-                  {siteSettings.address}
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <i className="ri-phone-line text-amber-400"></i>
-                <a
-                  href={`tel:${siteSettings.phone}`}
-                  className="text-inherit opacity-80 hover:text-amber-400 transition-colors text-sm"
-                >
-                  {siteSettings.phone}
-                </a>
-              </div>
-              <div className="flex items-center gap-3">
-                <i className="ri-whatsapp-line text-amber-400"></i>
-                <a
-                  href={`https://wa.me/${siteSettings.whatsapp.replace(/\D/g, '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-inherit opacity-80 hover:text-amber-400 transition-colors text-sm"
-                >
-                  WhatsApp
-                </a>
-              </div>
+              {contactValues(siteSettings.addresses,siteSettings.address).map(a=><p key={a} className="text-sm flex gap-3"><i className="ri-map-pin-line text-amber-400"/>{a}</p>)}
+              {contactValues(siteSettings.phones,siteSettings.phone).map(n=><a key={n} className="flex gap-3 text-sm" href={'tel:'+n.replace(/[^+0-9]/g,'')}><i className="ri-phone-line text-amber-400"/>{n}</a>)}
+              {contactValues(siteSettings.whatsappNumbers,siteSettings.whatsapp).map(n=><a key={n} className="flex gap-3 text-sm" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+n.replace(/\D/g,'')}><i className="ri-whatsapp-line text-amber-400"/>WhatsApp {n}</a>)}
             </div>
           </div>
         </div>
 
         {/* Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-gray-500 text-sm text-center sm:text-left">
+          <p className="opacity-75 text-sm text-center sm:text-left">
             {siteSettings.footer.copyright}
           </p>
           <div className="flex flex-wrap flex-col sm:flex-row items-center gap-4 sm:gap-6">

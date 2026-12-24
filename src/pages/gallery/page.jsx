@@ -34,10 +34,10 @@ function Gallery() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['gallery.hero']?.title || t('sections.gallery')}
+            {blocks['gallery.hero']?.title || blocks['gallery.intro']?.title || t('sections.gallery')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['gallery.hero']?.subtitle || t('gallery.subtitle')}
+            {blocks['gallery.hero']?.subtitle || blocks['gallery.intro']?.content || t('gallery.subtitle')}
           </p>
         </div>
       </section>

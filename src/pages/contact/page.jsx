@@ -1,3 +1,5 @@
+import SocialLinks from '../../components/SocialLinks';
+import { contactValues } from '../../config/settings';
 import PageExtras from '../../components/PageExtras';
 import { useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
@@ -121,90 +123,30 @@ function Contact() {
                 >
                   {t('contact.info')}
                 </h2>
+                {blocks['contact.info']?.subtitle && <p className="text-gray-600 mb-4">{blocks['contact.info'].subtitle}</p>}
                 <div className="space-y-6">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                      <i className="ri-map-pin-line text-amber-600 text-xl"></i>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900 text-sm mb-1">{t('common.address')}</h3>
-                      <p className="text-gray-500 text-sm">{siteSettings.address}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                      <i className="ri-phone-line text-amber-600 text-xl"></i>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900 text-sm mb-1">{t('common.phone')}</h3>
-                      <a href={`tel:${siteSettings.phone}`} className="text-gray-500 text-sm hover:text-amber-600 transition-colors">
-                        {siteSettings.phone}
-                      </a>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                      <i className="ri-whatsapp-line text-amber-600 text-xl"></i>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900 text-sm mb-1">WhatsApp</h3>
-                      <a
-                        href={`https://wa.me/${siteSettings.whatsapp.replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-500 text-sm hover:text-amber-600 transition-colors"
-                      >
-                        {siteSettings.whatsapp}
-                      </a>
-                    </div>
-                  </div>
+                  {contactValues(siteSettings.addresses,siteSettings.address).map(address=><div key={address} className="flex gap-4 items-start">
+                    <i className="ri-map-pin-line text-amber-600 text-xl"/><div><h3 className="font-semibold">{t('common.address')}</h3><p className="text-sm text-gray-600">{address}</p></div>
+                  </div>)}
+                  {contactValues(siteSettings.phones,siteSettings.phone).map(phone=><div key={phone} className="flex gap-4 items-center">
+                    <i className="ri-phone-line text-amber-600 text-xl"/><a className="underline" href={'tel:'+phone.replace(/[^+0-9]/g,'')}>{phone}</a>
+                  </div>)}
+                  {contactValues(siteSettings.whatsappNumbers,siteSettings.whatsapp).map(phone=><div key={phone} className="flex gap-4 items-center">
+                    <i className="ri-whatsapp-line text-amber-600 text-xl"/><a className="underline" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+phone.replace(/D/g,'')}>WhatsApp {phone}</a>
+                  </div>)}
                 </div>
-
-                {/* Social */}
-                <div className="mt-8">
-                  <h3 className="font-semibold text-gray-900 text-sm mb-4">{t('common.followUs')}</h3>
-                  <div className="flex gap-3">
-                    <a
-                      href={siteSettings.social.facebook}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-[#1A1A2E] flex items-center justify-center text-white hover:bg-amber-500 transition-colors"
-                    >
-                      <i className="ri-facebook-fill text-sm"></i>
-                    </a>
-                    <a
-                      href={siteSettings.social.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-[#1A1A2E] flex items-center justify-center text-white hover:bg-amber-500 transition-colors"
-                    >
-                      <i className="ri-instagram-line text-sm"></i>
-                    </a>
-                    <a
-                      href={siteSettings.social.youtube}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-[#1A1A2E] flex items-center justify-center text-white hover:bg-amber-500 transition-colors"
-                    >
-                      <i className="ri-youtube-fill text-sm"></i>
-                    </a>
-                    <a
-                      href={siteSettings.social.twitter}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-[#1A1A2E] flex items-center justify-center text-white hover:bg-amber-500 transition-colors"
-                    >
-                      <i className="ri-twitter-x-line text-sm"></i>
-                    </a>
-                  </div>
-                </div>
+                <div className="mt-8 space-y-3"><h3 className="font-semibold">{t('common.followUs')}</h3><SocialLinks/></div>
 
                 {/* Map placeholder */}
                 <div className="mt-8 rounded-xl overflow-hidden border border-gray-100 h-48 md:h-64 bg-[#FAF8F5] flex items-center justify-center">
-                  <div className="text-center">
+                  {blocks['contact.map']?.image ? <img className="w-full h-full object-cover" src={blocks['contact.map'].image} alt={blocks['contact.map'].title || ''}/> :
+                  <div className="text-center p-4">
                     <i className="ri-map-pin-2-line text-3xl text-amber-500 mb-2"></i>
-                    <p className="text-gray-500 text-xs">{t('common.googleMaps')}</p>
-                  </div>
+                    <p className="text-gray-500 text-sm">{blocks['contact.map']?.title || t('common.googleMaps')}</p>
+                    <p className="text-sm">{blocks['contact.map']?.content}</p>
+                    {siteSettings.address && <a className="underline text-amber-700" target="_blank" rel="noopener noreferrer"
+                      href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(siteSettings.address)}>{t('common.googleMaps')}</a>}
+                  </div>}
                 </div>
               </div>
 

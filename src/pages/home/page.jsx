@@ -78,6 +78,9 @@ function Home() {
   }, [testimonials.length]);
 
   const handleNav = (path) => {
+    if(typeof path !== 'string')return;
+    if(path.startsWith('https://') || path.startsWith('http://')){window.open(path,'_blank','noopener,noreferrer');return;}
+    if(!path.startsWith('/') || path.startsWith('//'))return;
     navigate(path);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -279,7 +282,7 @@ function Home() {
               <div className="w-full md:w-1/3 flex-shrink-0">
                 <div className="relative">
                   <img
-                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop"
+                    src={blocks['home.pastor']?.image || siteSettings.pastor.photo || undefined}
                     alt={siteSettings.pastor.name}
                     className="w-48 h-48 md:w-full md:h-64 object-cover rounded-2xl mx-auto"
                   />
@@ -293,11 +296,11 @@ function Home() {
                   className="text-2xl md:text-3xl font-bold text-gray-900 mb-4"
                   style={{ fontFamily: 'Playfair Display, serif' }}
                 >
-                  {t('sections.pastor')}
+                  {blocks['home.pastor']?.title || t('sections.pastor')}
                 </h2>
                 <div className="w-16 h-1 bg-amber-500 rounded-full mb-6"></div>
                 <p className="text-gray-600 leading-relaxed mb-6 text-sm md:text-base">
-                  {siteSettings.pastor.message}
+                  {blocks['home.pastor']?.content || siteSettings.pastor.message}
                 </p>
                 <div className="flex items-center gap-2 text-amber-600">
                   <i className="ri-double-quotes-l text-2xl"></i>
@@ -563,17 +566,17 @@ function Home() {
             className="text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {siteSettings.vision}
+            {blocks['home.cta']?.title || siteSettings.vision}
           </h2>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto mb-8">
-            {siteSettings.mission}
+            {blocks['home.cta']?.content || siteSettings.mission}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button
-              onClick={() => handleNav('/contact')}
+              onClick={() => handleNav(blocks['home.cta']?.ctaLink || '/contact')}
               className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
             >
-              {t('common.contactUs')}
+              {blocks['home.cta']?.ctaLabel || t('common.contactUs')}
             </button>
             <button
               onClick={() => handleNav('/programs')}

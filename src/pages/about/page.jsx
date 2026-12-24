@@ -1,3 +1,4 @@
+import SocialLinks from '../../components/SocialLinks';
 import PageExtras from '../../components/PageExtras';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
@@ -38,7 +39,7 @@ function About() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const values = [
+  const defaultValues = [
     { icon: 'ri-heart-3-line', key: 'love' },
     { icon: 'ri-book-open-line', key: 'word' },
     { icon: 'ri-community-line', key: 'community' },
@@ -46,6 +47,10 @@ function About() {
     { icon: 'ri-earth-line', key: 'mission' },
     { icon: 'ri-lightbulb-line', key: 'excellence' },
   ];
+  const values=[...defaultValues,...Object.values(blocks)
+    .filter(b=>b.key.startsWith('about.values.') && !defaultValues.some(v=>'about.values.'+v.key===b.key))
+    .sort((a,b)=>(a.order || 0)-(b.order || 0))
+    .map(b=>({key:b.key.slice('about.values.'.length),icon:'ri-heart-3-line'}))];
 
   const goals = t('about.goalsList');
 
@@ -102,7 +107,7 @@ function About() {
             <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-center">
               <div className="w-full md:w-1/2">
                 <img
-                  src="https://readdy.ai/api/search-image?query=Historic%20church%20building%20exterior%20with%20warm%20sunset%20light%2C%20beautiful%20architecture%2C%20modern%20Christian%20church%20facade%2C%20golden%20hour%20lighting%2C%20amber%20tones%2C%20peaceful%20spiritual%20atmosphere%2C%20professional%20architectural%20photography&width=700&height=500&seq=about-history-1&orientation=landscape"
+                  src={blocks['about.history']?.image || undefined}
                   alt={t('about.history')}
                   className="w-full h-64 md:h-80 object-cover rounded-2xl"
                 />
@@ -210,7 +215,7 @@ function About() {
             <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
               <div className="w-full md:w-2/5 flex-shrink-0">
                 <img
-                  src="https://readdy.ai/api/search-image?query=Portrait%20of%20a%20warm%20African%20male%20pastor%20in%20elegant%20suit%2C%20gentle%20smile%2C%20professional%20headshot%2C%20warm%20studio%20lighting%2C%20soft%20background%2C%20spiritual%20leader%2C%20confident%20and%20welcoming%20expression%2C%20high%20quality%20photography&width=500&height=600&seq=about-pastor-1&orientation=portrait"
+                  src={blocks['about.pastor']?.image || siteSettings.pastor.photo || undefined}
                   alt={siteSettings.pastor.name}
                   className="w-full h-72 md:h-96 object-cover rounded-2xl"
                 />
@@ -238,32 +243,7 @@ function About() {
                 <p className="text-gray-600 text-sm leading-relaxed">
                   {t('about.pastorBio3')}
                 </p>
-                <div className="mt-6 flex gap-3">
-                  <a
-                    href={siteSettings.social.facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center hover:bg-amber-500 hover:text-white text-amber-600 transition-colors"
-                  >
-                    <i className="ri-facebook-fill text-sm"></i>
-                  </a>
-                  <a
-                    href={siteSettings.social.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center hover:bg-amber-500 hover:text-white text-amber-600 transition-colors"
-                  >
-                    <i className="ri-instagram-line text-sm"></i>
-                  </a>
-                  <a
-                    href={siteSettings.social.youtube}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center hover:bg-amber-500 hover:text-white text-amber-600 transition-colors"
-                  >
-                    <i className="ri-youtube-fill text-sm"></i>
-                  </a>
-                </div>
+                <div className="mt-6"><SocialLinks/></div>
               </div>
             </div>
           </div>
