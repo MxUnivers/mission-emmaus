@@ -1,7 +1,7 @@
 import { privateCache } from '../middleware/privateCache.js';
 import { Router } from 'express';
 import { PageContent } from '../models/PageContent.js';
-import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole, requireRawAccess } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -36,6 +36,7 @@ router.get(
 router.get(
   '/:key',
   optionalAuth,
+  requireRawAccess,
   privateCache,
   asyncHandler(async (req, res) => {
     const doc = await PageContent.findOne({ key: req.params.key }).lean();

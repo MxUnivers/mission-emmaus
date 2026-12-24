@@ -8,6 +8,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
+import { smtpConfigured } from './config/smtp.js';
 import { resolveLang } from './middleware/resolveLang.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
@@ -49,6 +50,7 @@ function authRateLimit(req,res,next) {
 
 export function createApp() {
   const app = express();
+  if(env.trustProxyHops)app.set('trust proxy',env.trustProxyHops);
 
   app.use(helmet());
   app.use(cors({ origin: env.frontendUrl?.split(',').map(s=>s.trim()) || '*', credentials: true }));
@@ -78,7 +80,7 @@ export function createApp() {
     const cacheReady=process.env.REDIS_URL ? redisReady() : process.env.NODE_ENV!=='production';
     const servicesConfigured=process.env.NODE_ENV!=='production' || Boolean(
       process.env.IMAGEKIT_PUBLIC_KEY && process.env.IMAGEKIT_PRIVATE_KEY && process.env.IMAGEKIT_URL_ENDPOINT &&
-      process.env.SMTP_HOST && process.env.MAIL_FROM && (!process.env.SMTP_USER || process.env.SMTP_PASSWORD)
+      smtpConfigured()
     );
     const ready=databaseReady && cacheReady && servicesConfigured;
     res.status(ready?200:503).json({ready});

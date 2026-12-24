@@ -2,7 +2,7 @@ import { announce } from '../services/live.js';
 import { privateCache } from '../middleware/privateCache.js';
 import { dispatchPending } from '../services/mail.js';
 import { Router } from 'express';
-import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole, requireRawAccess } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -27,6 +27,7 @@ export function makeCrud({
   r.get(
     '/',
     optionalAuth,
+    requireRawAccess,
     privateCache,
     asyncHandler(async (req, res) => {
       const { page, limit, skip } = getPagination(req);
@@ -74,6 +75,7 @@ export function makeCrud({
   r.get(
     '/:id',
     optionalAuth,
+    requireRawAccess,
     privateCache,
     asyncHandler(async (req, res) => {
       let q = model.findById(req.params.id);

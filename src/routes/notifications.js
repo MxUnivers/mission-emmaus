@@ -26,7 +26,7 @@ router.get('/',asyncHandler(async(req,res)=>{
   const date=d=>d.publishedAt || d.createdAt;
   const rows=[
     ...events.map(d=>({id:d._id,type:'event',title:d.title,url:'/events/'+d._id,date:date(d)})),
-    ...videos.map(d=>({id:d._id,type:'video',title:d.title,url:'/videos',date:date(d)})),
+    ...videos.map(d=>({id:d._id,type:'video',title:d.title,url:'/videos?video='+d._id,date:date(d)})),
     ...images.filter(d=>map.has(String(d.folder))).map(d=>({id:d._id,type:'gallery',title:map.get(String(d.folder)).name,url:'/gallery/'+d.folder,date:date(d)}))
   ].sort((a,b)=>b.date-a.date).slice(0,50);
   res.json({data:resolveDoc(rows,req.lang),unread:rows.length});

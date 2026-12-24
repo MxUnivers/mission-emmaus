@@ -19,7 +19,9 @@
     "db:prepare": "node src/seed/prepare-db.js",
     "test:integration": "node --import ./test/setup.js --test test/integration/*.test.js",
     "seed:banners": "node src/seed/seed-banners.js",
-    "db:inventory": "node src/seed/inventory-db.js"
+    "db:inventory": "node src/seed/inventory-db.js",
+    "seed:translations": "node src/seed/seed-translations.js",
+    "deployment:check": "node src/ops/check-deployment.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

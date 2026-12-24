@@ -9,6 +9,9 @@ import { MailJob } from '../models/MailJob.js';
 import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { User } from '../models/User.js';
 import { env } from '../config/env.js';
+import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
+import { newsletterMessages } from './newsletterMessages.js';
+import { smtpConfigured, smtpOptions } from '../config/smtp.js';
 
 export function actionToken(id,purpose,version) {
   return jwt.sign({sub:String(id),purpose,version},env.jwtSecret,{expiresIn:purpose==='unsubscribe'?'365d':'1h',issuer:'emmaus'});
@@ -18,9 +21,10 @@ export function verifyAction(token,purpose) {
   if(payload.purpose!==purpose) throw new Error('Lien invalide.');
   return payload;
 }
-export function actionUrl(path,token) {
+export function actionUrl(path,token,language) {
   const base=(process.env.PUBLIC_SITE_URL || env.frontendUrl.split(',')[0]).replace(/\/$/,'');
-  return base+path+'?token='+encodeURIComponent(token)+(path==='/newsletter' ? '&action='+encodeURIComponent(jwt.decode(token)?.purpose || '') : '');
+  return base+path+'?token='+encodeURIComponent(token)+(path==='/newsletter' ? '&action='+encodeURIComponent(jwt.decode(token)?.purpose || '') : '')+
+    (SUPPORTED_LANGS.includes(language)?'&locale='+language:'');
 }
 export async function enqueue({key=randomUUID(),...job}) {
   await MailJob.updateOne({key},{$setOnInsert:{key,...job}},{upsert:true});
@@ -33,10 +37,12 @@ export async function notifyPublication(type,doc) {
   const subscribers=await NewsletterSubscriber.find({status:'active'}).lean();
   const paths={event:'/events/',video:'/videos',gallery:'/gallery/','gallery-photo':'/gallery/'};
   for (const s of subscribers) {
+    const labels=newsletterMessages(s.language);
     const title=typeof (doc.title || doc.name)==='string' ? (doc.title || doc.name) : (doc.title || doc.name)?.[s.language] || (doc.title || doc.name)?.fr || 'Nouvelle publication';
     const base=(process.env.PUBLIC_SITE_URL || env.frontendUrl.split(',')[0]).replace(/\/$/,'');
-    const link=base+(paths[type] || '/')+(type==='video'?'':type==='gallery-photo'?doc.folder:doc._id);
-    await enqueue({key:type+':'+doc._id+':'+s._id,to:s.email,subscriber:s._id,kind:'newsletter',subject:title,text:title+'\n'+link+'\nSe désabonner : '+actionUrl('/newsletter',actionToken(s._id,'unsubscribe'))});
+    const link=base+(type==='video'?'/videos?video='+doc._id:
+      (paths[type] || '/')+(type==='gallery-photo'?doc.folder:doc._id));
+    await enqueue({key:type+':'+doc._id+':'+s._id,to:s.email,subscriber:s._id,kind:'newsletter',subject:title,text:title+'\n'+link+'\n'+labels.unsubscribe+' : '+actionUrl('/newsletter',actionToken(s._id,'unsubscribe'),s.language)});
   }
 }
 // Les marqueurs restent en base si la file ou SMTP est temporairement indisponible.
@@ -63,14 +69,10 @@ export async function dispatchPending() {
 }
 let timer, running=false, transport;
 export async function processMail() {
-  if(running || !process.env.SMTP_HOST || !process.env.MAIL_FROM) return;
+  if(running || !smtpConfigured()) return;
   running=true;
   try {
-    if(!transport) transport=nodemailer.createTransport({
-      host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT || 587),
-      secure:process.env.SMTP_SECURE==='true',
-      ...(process.env.SMTP_USER ? {auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}} : {})
-    });
+    if(!transport) transport=nodemailer.createTransport(smtpOptions());
     for(let i=0;i<50;i++) {
       const now=new Date();
       const job=await MailJob.findOneAndUpdate({$or:[{status:'pending',nextAt:{$lte:now}},{status:'sending',leaseUntil:{$lte:now}}]},{$set:{status:'sending',leaseUntil:new Date(Date.now()+120000)},$inc:{attempts:1}},{new:true,sort:{createdAt:1}});

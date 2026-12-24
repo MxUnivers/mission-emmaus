@@ -5,6 +5,10 @@ import { User } from '../src/models/User.js';
 import { Event } from '../src/models/Event.js';
 import { Video } from '../src/models/Video.js';
 import { actionToken, verifyAction } from '../src/services/mail.js';
+import { newsletterMessages } from '../src/services/newsletterMessages.js';
+import { SUPPORTED_LANGS } from '../src/models/helpers/i18n.js';
+import { smtpConfigured, smtpOptions } from '../src/config/smtp.js';
+import { parseTrustProxyHops } from '../src/config/env.js';
 let server,base;
 before(async()=>{
   server=createApp().listen(0,'127.0.0.1');
@@ -28,9 +32,33 @@ test('administrative mutations require authentication',async()=>{
 test('raw page translations and private settings require authentication',async()=>{
   assert.equal((await request('/api/pages?lang=raw')).status,403);
   assert.equal((await request('/api/settings?lang=raw')).status,401);
+  for(const path of ['/api/pages/about.hero?lang=raw','/api/events?lang=raw',
+    '/api/videos/000000000000000000000000?lang=all','/api/gallery/folders?lang=raw',
+    '/api/gallery/folders/000000000000000000000000?lang=raw','/api/gallery/images?lang=raw']){
+    assert.equal((await request(path)).status,403,path);
+  }
 });
 test('newsletter requires explicit consent',async()=>{
   assert.equal((await request('/api/newsletter/subscribe','POST',{email:'a@example.com',consent:false})).status,400);
+  assert.equal((await request('/api/newsletter/subscribe','POST',{email:'a@example.com',consent:true,language:'invalid'})).status,400);
+});
+test('newsletter messages cover every supported language',()=>{
+  for(const lang of SUPPORTED_LANGS){
+    const labels=newsletterMessages(lang);
+    for(const key of ['subject','confirm','unsubscribe'])assert.ok(labels[key],lang+':'+key);
+  }
+});
+test('SMTP accepte le nom historique du mot de passe et privilégie SMTP_PASSWORD',()=>{
+  const env={SMTP_HOST:'localhost',MAIL_FROM:'a@example.test',SMTP_USER:'user',SMTP_PASS:'legacy'};
+  assert.equal(smtpConfigured(env),true);
+  assert.equal(smtpOptions(env).auth.pass,'legacy');
+  assert.equal(smtpOptions({...env,SMTP_PASSWORD:'current'}).auth.pass,'current');
+  assert.equal(smtpConfigured({...env,SMTP_PASS:''}),false);
+});
+test('le nombre de mandataires de confiance est explicite et limité',()=>{
+  assert.equal(parseTrustProxyHops(undefined),0);
+  assert.equal(parseTrustProxyHops('2'),2);
+  for(const value of ['true','-1','6','1.5'])assert.throws(()=>parseTrustProxyHops(value));
 });
 test('invalid action tokens are rejected',async()=>{
   assert.equal((await request('/api/account/reset','POST',{token:'bad',password:'longpassword'})).status,400);

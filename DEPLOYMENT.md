@@ -7,7 +7,10 @@ Prérequis Node.js 22 ou ultérieur, MongoDB, Redis et un compte ImageKit. Le se
 1. Copier `.env.example` vers `.env` et renseigner les valeurs de l’environnement cible. Garder ce fichier hors de Git et des images.
 2. Définir `MONGO_URI`, un `JWT_SECRET` aléatoire propre à cet environnement, `FRONTEND_URL` avec les origines autorisées séparées par des virgules, et `PUBLIC_SITE_URL` avec l’URL publique du site.
 3. Renseigner `REDIS_URL`, les trois variables `IMAGEKIT_*`, puis `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM`. La clé privée ImageKit reste côté API.
+   Le nom `SMTP_PASS` est également accepté pour le mot de passe SMTP. `SMTP_PASSWORD` est prioritaire si les deux sont définis.
 4. Vérifier la capacité MongoDB et sauvegarder la base avant de préparer les collections et index.
+
+Après la préparation, `npm run deployment:check` vérifie les collections, le PING Redis, l’authentification SMTP et l’accès API ImageKit. La commande ne crée aucun document, n’envoie aucun e-mail et ne téléverse aucun fichier. Un code de sortie non nul signale un problème. `EXPECTED_MONGO_DB` permet de vérifier le nom de la base cible.
 
 ~~~sh
 npm ci
@@ -24,6 +27,27 @@ Le seed complet utilise les fichiers de démonstration du dossier voisin `missio
 Pour ajouter uniquement les bannières absentes à une collection `pagecontents` existante, lancer `npm run seed:banners`. Les bannières déjà présentes sont conservées.
 
 Pour lister les bases et collections visibles avec `MONGO_URI`, lancer `npm run db:inventory`. Cette commande lit uniquement les noms et n’affiche aucun document ni identifiant de connexion.
+
+Pour ajouter les traductions manquantes à la collection existante sans modifier les textes administrés, lancer `npm run seed:translations`.
+Pour limiter l’ajout à un espace précis, utiliser par exemple `npm run seed:translations -- --namespace=engagement`.
+
+## Déploiement avec Docker Compose
+
+Les dossiers `mission-emmaus-api` et `mission-emmaus-web` doivent être voisins. Le fichier `compose.yaml` démarre l’API, Redis sur le réseau interne et Nginx pour le site et le proxy `/api/`. MongoDB reste le service défini par `MONGO_URI`.
+
+Dans `.env` côté API, renseigner les variables décrites plus haut, `PUBLIC_SITE_URL` avec l’URL HTTPS publique du site sans barre finale et `REDIS_PASSWORD` avec un secret aléatoire hexadécimal. Le port HTTP est lié à `127.0.0.1:8080` par défaut. `WEB_PORT` permet de le modifier. Configurer un mandataire HTTPS devant ce port. Celui-ci doit écraser les en-têtes `X-Forwarded-For` fournis par le client et autoriser les flux longs sans mise en tampon sur `/api/notifications/stream`. Régler `COMPOSE_TRUST_PROXY_HOPS=2` si ce mandataire est le seul intermédiaire devant Nginx. La valeur par défaut `1` convient lorsque Nginx reçoit directement les requêtes.
+
+Préparer les collections MongoDB après correction du quota, puis lancer depuis le dossier API
+
+~~~sh
+npm run db:prepare
+docker compose config --quiet
+docker compose up --build -d
+docker compose exec api npm run deployment:check
+docker compose ps
+~~~
+
+`deployment:check` examine les variables de `.env`. Avec Compose, Redis est créé par le fichier et `REDIS_URL` est remplacé dans le conteneur. Pour contrôler le Redis de Compose après démarrage, lancer `docker compose exec api npm run deployment:check`. Le test de disponibilité de l’API empêche le démarrage de Nginx tant que les collections et Redis ne sont pas prêts.
 
 L’API expose `/api/health` pour la santé du processus et `/api/ready` pour les collections et Redis. En production, Redis doit être configuré et connecté, avec les paramètres SMTP et ImageKit renseignés. Cet état vérifie la configuration de ces deux services, sans effectuer d’envoi ni de téléversement. Si le quota MongoDB empêche la création des collections, corriger la capacité du cluster avant le déploiement complet. Le mode facultatif `ALLOW_PARTIAL_DATABASE=true` permet de démarrer avec les collections existantes, suspend l’envoi des e-mails et laisse `/api/ready` en erreur 503. Les fonctionnalités qui nécessitent les collections absentes restent indisponibles.
 

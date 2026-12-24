@@ -9,18 +9,22 @@ import { auth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
 import { actionToken, verifyAction, actionUrl, enqueue } from '../services/mail.js';
+import { newsletterMessages } from '../services/newsletterMessages.js';
 const router=Router();
 const manage=requireRole('superadmin','admin','support');
 function validate(req,res,next){const errors=validationResult(req); if(!errors.isEmpty()) return res.status(400).json({message:'Informations invalides ou consentement requis.'});next();}
 
 // sousription
-router.post('/subscribe',[body('email').trim().isEmail().customSanitizer(v=>String(v).toLowerCase()),body('consent').equals('true'),validate],asyncHandler(async(req,res)=>{
+router.post('/subscribe',[body('email').trim().isEmail().customSanitizer(v=>String(v).toLowerCase()),body('consent').equals('true'),
+  body('language').optional().isIn(SUPPORTED_LANGS),body('name').optional().isString().isLength({max:200}),
+  body('community').optional().isString().isLength({max:200}),validate],asyncHandler(async(req,res)=>{
   const {email,name='',community='',language='fr'}=req.body;
   const existing=await Subscriber.findOne({email});
   if(existing?.status==='active') return res.json({message:'Si nécessaire, vérifiez votre abonnement.'});
   const s=await Subscriber.findOneAndUpdate({email},{$set:{name,community,language,status:'pending',consentAt:new Date()}},{upsert:true,new:true,runValidators:true});
-  const link=actionUrl('/newsletter',actionToken(s._id,'confirm-subscription'));
-  await enqueue({to:email,subject:'Confirmez votre abonnement à Emmaüs',text:'Confirmez votre abonnement : '+link});
+  const labels=newsletterMessages(language);
+  const link=actionUrl('/newsletter',actionToken(s._id,'confirm-subscription'),language);
+  await enqueue({to:email,subject:labels.subject,text:labels.confirm+' : '+link});
   res.status(202).json({message:'Un lien de confirmation sera envoyé par e-mail.'});
 }));
 
@@ -98,7 +102,7 @@ router.post('/broadcast',auth,manage,asyncHandler(async(req,res)=>{
   if(typeof subject!=='string'||!subject.trim()||subject.length>200||typeof text!=='string'||!text.trim()||text.length>20000) return res.status(400).json({message:'Objet et message valides requis.'});
   const filter={status:'active'};if(Array.isArray(subscriberIds)&&subscriberIds.length) filter._id={$in:subscriberIds};
   const subscribers=await Subscriber.find(filter);const batch=new Date().toISOString();
-  for(const s of subscribers) await enqueue({key:'broadcast:'+batch+':'+s._id,to:s.email,subject,text:text+'\nSe désabonner : '+actionUrl('/newsletter',actionToken(s._id,'unsubscribe')),kind:'newsletter',subscriber:s._id});
+  for(const s of subscribers) await enqueue({key:'broadcast:'+batch+':'+s._id,to:s.email,subject,text:text+'\n'+newsletterMessages(s.language).unsubscribe+' : '+actionUrl('/newsletter',actionToken(s._id,'unsubscribe'),s.language),kind:'newsletter',subscriber:s._id});
   res.status(202).json({queued:subscribers.length});
 }));
 export default router;

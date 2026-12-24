@@ -4,7 +4,7 @@ import { dispatchPending } from '../services/mail.js';
 import { Router } from 'express';
 import { Event } from '../models/Event.js';
 import { GalleryFolder, GalleryImage } from '../models/Gallery.js';
-import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole, requireRawAccess } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -18,6 +18,7 @@ const TRANS_IMAGE = ['caption'];
 router.get(
   '/folders',
   optionalAuth,
+  requireRawAccess,
   privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);
@@ -43,6 +44,7 @@ router.get(
 router.get(
   '/folders/:id',
   optionalAuth,
+  requireRawAccess,
   privateCache,
   asyncHandler(async (req, res) => {
     const folder = await GalleryFolder.findById(req.params.id).lean();
@@ -104,6 +106,7 @@ router.delete(
 router.get(
   '/images',
   optionalAuth,
+  requireRawAccess,
   privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);

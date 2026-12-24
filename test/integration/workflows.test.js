@@ -53,10 +53,10 @@ async function ok(route,options,status=200){
  assert.equal(result.status,status,route+': '+JSON.stringify(result.data));
  return result.data;
 }
-async function command(script,uri){
+async function command(script,uri,args=[]){
  const parsed=new URL(uri);
  assert.equal(parsed.hostname,'127.0.0.1');
- return run(process.execPath,[script],{cwd:process.cwd(),timeout:120000,env:{
+ return run(process.execPath,[script,...args],{cwd:process.cwd(),timeout:120000,env:{
    ...process.env,NODE_ENV:'test',MONGO_URI:uri,REDIS_URL:'',SMTP_HOST:'',
    SEED_ADMIN_EMAIL:'seed@example.test',SEED_ADMIN_PASSWORD:'isolated-seed-password-123'
  }});
@@ -82,6 +82,18 @@ before(async()=>{
    assert.ok(inventory.stdout.includes('## emmaus_seed_test'));
    assert.ok(inventory.stdout.includes('- `pagecontents`'));
    assert.deepEqual(await collectionNames(),beforeInventory);
+   const translations=seedClient.collection('translations');
+   await translations.updateOne({namespace:'nav',key:'home'},{$set:{'values.fr':'Accueil personnalisé'}});
+   const customized=await translations.findOne({namespace:'nav',key:'home'});
+   await translations.deleteOne({namespace:'comments',key:'title'});
+   await translations.deleteOne({namespace:'engagement',key:'consent'});
+   await command('src/seed/seed-translations.js',seedUri,['--namespace=engagement']);
+   assert.ok(await translations.findOne({namespace:'engagement',key:'consent'}));
+   assert.equal(await translations.findOne({namespace:'comments',key:'title'}),null);
+   await command('src/seed/seed-translations.js',seedUri);
+   const preserved=await translations.findOne({namespace:'nav',key:'home'});
+   assert.deepEqual(preserved,customized);
+   assert.ok(await translations.findOne({namespace:'comments',key:'title'}));
    assert.equal(await seedClient.collection('users').countDocuments({email:'seed@example.test'}),1);
    assert.ok(await seedClient.collection('programs').countDocuments()>0);
    assert.ok(await seedClient.collection('communities').countDocuments()>0);
@@ -182,12 +194,13 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.equal(await PageContent.countDocuments({page:'about'}),4);
  });
  await t.test('newsletter confirmée et liée au compte',async()=>{
-   await ok('/api/newsletter/subscribe',{method:'POST',body:{email:visitor.email,name:'Visiteur',community:'Jeunesse',language:'fr',consent:true}},202);
-   const job=await MailJob.findOne({subject:'Confirmez votre abonnement à Emmaüs'}).lean();
+   await ok('/api/newsletter/subscribe',{method:'POST',body:{email:visitor.email,name:'Visiteur',community:'Jeunesse',language:'zh',consent:true}},202);
+   const job=await MailJob.findOne({to:visitor.email,subject:'确认您对以马忤斯的订阅'}).lean();
    const link=job.text.match(/https?:\/\/\S+/)[0];
+   assert.equal(new URL(link).searchParams.get('locale'),'zh');
    await ok('/api/newsletter/confirm',{method:'POST',body:{token:new URL(link).searchParams.get('token')}});
    const sub=await NewsletterSubscriber.findOne({email:visitor.email}).lean();
-   assert.equal(sub.status,'active');assert.equal(String(sub.user),String(visitor._id));
+   assert.equal(sub.status,'active');assert.equal(sub.language,'zh');assert.equal(String(sub.user),String(visitor._id));
    await ok('/api/newsletter/'+sub._id,{method:'PATCH',token:adminToken,body:{community:'Jeunesse',language:'en'}});
    await ok('/api/newsletter/'+sub._id+'/notes',{method:'POST',token:adminToken,body:{text:'Premier suivi'}});
    await ok('/api/newsletter/'+sub._id+'/notes',{method:'POST',token:adminToken,body:{text:'Second suivi'}});
@@ -224,6 +237,28 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
    const detail=await ok('/api/gallery/folders/'+folder._id);
    assert.equal(detail.images.length,10);
+ });
+ await t.test('écrits liés aux comptes, pagination et modération',async()=>{
+   const video=(await ok('/api/videos?limit=1')).data[0];
+   const body={resourceType:'video',resourceId:video._id,authorName:'Nom fourni',body:'Premier commentaire'};
+   const first=await ok('/api/comments',{method:'POST',token:visitorToken,body},201);
+   await ok('/api/comments',{method:'POST',token:visitorToken,body:{...body,body:'Second commentaire'}},201);
+   const query='?resourceType=video&resourceId='+video._id;
+   assert.equal((await ok('/api/comments'+query)).pagination.total,0);
+   const mine=await ok('/api/comments/mine?page=2&limit=1',{token:visitorToken});
+   assert.equal(mine.pagination.total,2);assert.equal(mine.data[0]._id,first.id);
+   assert.equal((await request('/api/comments/author/'+visitor._id,{token:visitorToken})).status,403);
+   const author=await ok('/api/comments/author/'+visitor._id+'?limit=1',{token:adminToken});
+   assert.equal(author.pagination.total,2);assert.equal(author.data.length,1);
+   assert.equal((await request('/api/comments/'+first.id+'/status',{method:'PATCH',token:visitorToken,body:{status:'approved'}})).status,403);
+   assert.equal((await request('/api/comments/'+first.id+'/content',{method:'PATCH',token:visitorToken,body:{body:'Modification'}})).status,403);
+   await ok('/api/comments/'+first.id+'/content',{method:'PATCH',token:adminToken,body:{body:'Commentaire corrigé'}});
+   await ok('/api/comments/'+first.id+'/status',{method:'PATCH',token:adminToken,body:{status:'approved'}});
+   const visible=await ok('/api/comments'+query);
+   assert.equal(visible.pagination.total,1);
+   assert.equal(visible.data[0].body,'Commentaire corrigé');assert.ok(visible.data[0].editedAt);
+   assert.equal('author' in visible.data[0],false);assert.equal('authorEmail' in visible.data[0],false);
+   assert.equal((await request('/api/comments',{method:'POST',body:{...body,resourceId:'000000000000000000000000'}})).status,404);
  });
  await t.test('désactivation des notifications et fermeture du flux',async()=>{
    const stream=await fetch(base+'/api/notifications/stream',{headers:{Authorization:'Bearer '+visitorToken}});

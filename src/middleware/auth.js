@@ -39,6 +39,10 @@ export const isManagementRole = (role) => ['superadmin', 'admin', 'support', 'ed
 
 export const isSuperAdmin = (role) => role === 'superadmin';
 
+export function requireRawAccess(req,res,next){
+  if(req.lang==='raw' && !isManagementRole(req.user?.role))return res.status(403).json({message:'Accès refusé.'});
+  next();
+}
 
 
 export function optionalAuth(req,res,next) {

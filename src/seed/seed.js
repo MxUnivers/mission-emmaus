@@ -15,6 +15,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import { env } from '../config/env.js';
 import { checkCollections } from '../config/db.js';
+import { insertMissingTranslations } from './translation-data.js';
 import '../app.js';
 import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
 import { User } from '../models/User.js';
@@ -42,40 +43,6 @@ async function tryImport(rel) {
 
 const L = (fr, en = '', de = '', zh = '', es = '', it = '', pt = '') => ({ fr, en, de, zh, es, it, pt });
 const asL = (v) => (typeof v === 'string' ? { fr: v } : v || {});
-
-/** Aplatit { nav: { home: {fr,en} }, about: { goalsList: [...] } } -> [{namespace,key,values}] */
-function flattenTranslations(translations) {
-  const out = [];
-  for (const [lang, namespaces] of Object.entries(translations)) {
-    for (const [ns, obj] of Object.entries(namespaces || {})) {
-      walk(obj, `${ns}`, (key, leaf) => {
-        let entry = out.find((e) => e.namespace === ns && e.key === key);
-        if (!entry) {
-          entry = { namespace: ns, key, values: {} };
-          out.push(entry);
-        }
-        if (typeof leaf === 'string') entry.values[lang] = leaf;
-      });
-    }
-  }
-  // retire le préfixe namespace dupliqué (walk construit "nav.home", on veut key="home")
-  for (const e of out) {
-    const prefix = e.namespace + '.';
-    if (e.key.startsWith(prefix)) e.key = e.key.slice(prefix.length);
-  }
-  return out;
-
-  function walk(node, prefix, cb) {
-    if (typeof node === 'string') return cb(prefix, node);
-    if (Array.isArray(node)) {
-      node.forEach((v, i) => walk(v, `${prefix}.${i}`, cb));
-      return;
-    }
-    if (node && typeof node === 'object') {
-      for (const [k, v] of Object.entries(node)) walk(v, `${prefix}.${k}`, cb);
-    }
-  }
-}
 
 const MIN_TRANSLATIONS = {
   fr: { nav: { home: 'Accueil', about: 'À propos' }, hero: { welcome: 'Bienvenue à Emmaüs' } },
@@ -158,13 +125,7 @@ async function main() {
   // 3. Translations
   const trMod = await tryImport('config/translations.js');
   const translations = trMod?.translations || MIN_TRANSLATIONS;
-  const flat = flattenTranslations(translations);
-  console.log(`Traductions : ${flat.length} clés.`);
-  if(flat.length) await Translation.bulkWrite(flat.map(e=>{
-    const values={};
-    for(const l of SUPPORTED_LANGS) values[l]=e.values[l] || e.values.fr || e.values.en || '';
-    return {updateOne:{filter:{namespace:e.namespace,key:e.key},update:{$setOnInsert:{namespace:e.namespace,key:e.key,values}},upsert:true}};
-  }));
+  console.log('Traductions ajoutées :',await insertMissingTranslations(Translation,translations));
   // 4. Pages
   const localize=path=>Object.fromEntries(SUPPORTED_LANGS.map(lang=>[lang,path.split('.').reduce((v,k)=>v?.[k],translations[lang]) || '']));
   const blocks=pageBlocks();
