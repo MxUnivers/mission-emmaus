@@ -2,10 +2,12 @@ import Modal from '../../../components/Modal';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage, uploadFile } from '../../../lib/imagekit';
+import { useTranslation } from '../../../hooks/useTranslation';
 const langs=['fr','en','de','zh','es','it','pt'];
 const pages=['home','about','communities','programs','events','gallery','videos','contact','footer','legal'];
 const fields=['title','subtitle','content','content2','content3','ctaLabel','ctaLabel2'];
 export default function AdminPages(){
+ const {refreshContent}=useTranslation();
  const [rows,setRows]=useState([]),[form,setForm]=useState(null),[lang,setLang]=useState('fr'),[filter,setFilter]=useState('all');
  const [pageIndex,setPageIndex]=useState(1),[totalPages,setTotalPages]=useState(1);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[items,setItems]=useState([]),[attachments,setAttachments]=useState([]);
@@ -26,7 +28,7 @@ export default function AdminPages(){
  async function save(e){e.preventDefault();setBusy(true);try{
    const {_id,__v,createdAt,updatedAt,...body}=form;
    await apiFetch('/api/pages/'+encodeURIComponent(form.key),{method:'PUT',body:{...body,items,attachments}});
-   setForm(null);setMessage('Contenu enregistré.');await load();
+   setForm(null);setMessage('Contenu enregistré.');refreshContent();await load();
  }catch(e){setMessage(e.message);}finally{setBusy(false);}}
  return <section className="p-4 max-w-4xl mx-auto space-y-4"><h1 className="text-2xl font-bold">Contenus des pages</h1>{message && <p role="status">{message}</p>}
  <><select className="border p-2" value={filter} onChange={e=>{setFilter(e.target.value);setPageIndex(1);}}><option value="all">Toutes les pages</option>{pages.map(p=><option key={p}>{p}</option>)}</select>

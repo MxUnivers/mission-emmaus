@@ -132,7 +132,7 @@ function Contact() {
                     <i className="ri-phone-line text-amber-600 text-xl"/><a className="underline" href={'tel:'+phone.replace(/[^+0-9]/g,'')}>{phone}</a>
                   </div>)}
                   {contactValues(siteSettings.whatsappNumbers,siteSettings.whatsapp).map(phone=><div key={phone} className="flex gap-4 items-center">
-                    <i className="ri-whatsapp-line text-amber-600 text-xl"/><a className="underline" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+phone.replace(/D/g,'')}>WhatsApp {phone}</a>
+                    <i className="ri-whatsapp-line text-amber-600 text-xl"/><a className="underline" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+phone.replace(/[^0-9]/g,'')}>WhatsApp {phone}</a>
                   </div>)}
                 </div>
                 <div className="mt-8 space-y-3"><h3 className="font-semibold">{t('common.followUs')}</h3><SocialLinks/></div>

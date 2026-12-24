@@ -5,6 +5,7 @@ import AdminNewsletter from '../pages/admin/newsletter/page.jsx';
 import Newsletter from '../pages/newsletter/page.jsx';
 import Account from '../pages/account/page.jsx';
 import AdminPages from '../pages/admin/pages/page.jsx';
+import AdminTranslations from '../pages/admin/translations/page.jsx';
 import type { RouteObject } from "react-router-dom";
 import NotFound from "../pages/NotFound.jsx";
 import Home from "../pages/home/page.jsx";
@@ -104,6 +105,7 @@ const routes: RouteObject[] = [
       { path: "members", element: <AdminUsers members /> },
       { path: "settings", element: <AdminSettings /> },
       { path: "pages", element: <AdminPages /> },
+      { path: "translations", element: <AdminTranslations /> },
       { path: "newsletter", element: <AdminNewsletter /> },
       { path: "requests", element: <AdminRequests /> },
     ],

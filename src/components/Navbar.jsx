@@ -224,7 +224,7 @@ export default function Navbar() {
           <div className="px-4 py-4 space-y-1">
             {/* Mobile Language Selector */}
             <div className={`px-4 py-3 transform transition-all duration-300 ${isOpen ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'}`} style={{ transitionDelay: isOpen ? '60ms' : '0ms' }}>
-              <p className="text-xs text-gray-500 mb-2 uppercase tracking-wider">{t('footer.language')}</p>
+                <p className="text-xs text-gray-500 mb-2 uppercase tracking-wider">{t('common.language')}</p>
               <div className="flex flex-wrap gap-2">
                 {languages.map((l, lIndex) => (
                   <button

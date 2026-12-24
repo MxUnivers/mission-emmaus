@@ -80,6 +80,7 @@ export default function AdminLayout() {
     { path: '/admin/requests', icon: 'ri-calendar-check-line', label: 'Demandes et rendez-vous' },
     { path: '/admin/newsletter', icon: 'ri-mail-line', label: 'Newsletter' },
     { path: '/admin/pages', icon: 'ri-pages-line', label: 'Contenus des pages' },
+    { path: '/admin/translations', icon: 'ri-translate-2', label: 'Traductions' },
     { path: '/admin/settings', icon: 'ri-settings-3-line', label: t('admin.settings') },
   ];
 

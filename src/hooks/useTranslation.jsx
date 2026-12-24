@@ -22,6 +22,11 @@ const bindings = {
 export function TranslationProvider({children}) {
   const [lang,setLang]=useState('fr');
   const [blocks,setBlocks]=useState({});
+  const [uiTranslations,setUiTranslations]=useState({lang:null,values:{}});
+  const [contentVersion,setContentVersion]=useState(0);
+  const [settingsReloadVersion,setSettingsReloadVersion]=useState(0);
+  const refreshContent=useCallback(()=>setContentVersion(v=>v+1),[]);
+  const reloadSettings=useCallback(()=>setSettingsReloadVersion(v=>v+1),[]);
   const [settingsVersion,setSettingsVersion]=useState(0);
   const refreshSettings=useCallback(()=>setSettingsVersion(v=>v+1),[]);
   useEffect(() => {
@@ -37,7 +42,14 @@ export function TranslationProvider({children}) {
     }
     load().catch(() => { if(live) setBlocks({}); });
     return () => {live=false;};
-  },[lang]);
+  },[lang,contentVersion]);
+  useEffect(()=>{
+    let live=true;
+    apiFetch('/api/translations',{lang,anonymous:true})
+      .then(values=>{if(live)setUiTranslations({lang,values});})
+      .catch(()=>{if(live)setUiTranslations({lang,values:{}});});
+    return()=>{live=false;};
+  },[lang,contentVersion]);
   const t=useCallback(key => {
     const binding=bindings[key];
     const value=binding && blocks[binding[0]]?.[binding[1]];
@@ -45,11 +57,15 @@ export function TranslationProvider({children}) {
       if (key === 'about.goalsList') return value.map(x=>x.title).filter(Boolean);
       return value;
     }
+    let dynamic=uiTranslations.lang===lang?uiTranslations.values:undefined;
+    for(const part of key.split('.'))dynamic=dynamic?.[part];
+    if(typeof dynamic==='string' && dynamic)return dynamic;
     let fallback=translations[lang];
     for(const part of key.split('.')) fallback=fallback?.[part];
     return fallback || key;
-  },[lang,blocks]);
+  },[lang,blocks,uiTranslations]);
   const changeLang=useCallback(l=>{setLang(l);document.documentElement.lang=l;},[]);
-  return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks,settingsVersion,refreshSettings}}>{children}</TranslationContext.Provider>;
+  return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks,
+    settingsVersion,refreshSettings,settingsReloadVersion,reloadSettings,refreshContent}}>{children}</TranslationContext.Provider>;
 }
 export function useTranslation() { return useContext(TranslationContext); }
