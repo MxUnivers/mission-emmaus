@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import PageExtras from '../../components/PageExtras';
 import PageActions from '../../components/PageActions';
 import { useState, useEffect } from 'react';
@@ -14,14 +15,6 @@ import {
   mapTestimonial,
 } from '../../lib/mapDbData.js';
 import { siteSettings } from '../../config/settings.js';
-import {
-  mockEvents,
-  mockPrograms,
-  mockVideos,
-  mockGalleryFolders,
-  mockCommunities,
-} from '../../mocks/data.js';
-import { mockTestimonials } from '../../mocks/testimonials.js';
 
 function Home() {
   const { t, locale, blocks } = useTranslation();
@@ -127,7 +120,7 @@ function Home() {
             {label:t('hero.ctaPrimary'),url:'/contact'},{label:t('hero.ctaSecondary'),url:'/about'}
           ]}/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['home.hero']} omit={['title','subtitle','image','content','content2']}/></div>
 
       {/* Anchor Navigation */}
       <div className="sticky top-16 md:top-20 z-40 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
@@ -286,11 +279,11 @@ function Home() {
                   className="text-2xl md:text-3xl font-bold text-gray-900 mb-4"
                   style={{ fontFamily: 'Playfair Display, serif' }}
                 >
-                  {blocks['home.pastor']?.title || t('sections.pastor')}
+                  {blocks['home.pastor']?.title ?? t('sections.pastor')}
                 </h2>
                 <div className="w-16 h-1 bg-amber-500 rounded-full mb-6"></div>
                 <p className="text-gray-600 leading-relaxed mb-6 text-sm md:text-base">
-                  {blocks['home.pastor']?.content || siteSettings.pastor.message}
+                  {blocks['home.pastor']?.content ?? siteSettings.pastor.message}
                 </p>
                 <div className="flex items-center gap-2 text-amber-600">
                   <i className="ri-double-quotes-l text-2xl"></i>
@@ -298,6 +291,8 @@ function Home() {
                     {siteSettings.pastor.title}
                   </span>
                 </div>
+                  <BlockDetails block={blocks['home.pastor']} omit={['title','image','content']}/>
+                  <PageActions block={blocks['home.pastor']}/>
               </div>
             </div>
           </div>
@@ -556,12 +551,13 @@ function Home() {
             className="text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['home.cta']?.title || siteSettings.vision}
+            {blocks['home.cta']?.title ?? siteSettings.vision}
           </h2>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto mb-8">
-            {blocks['home.cta']?.content || siteSettings.mission}
+            {blocks['home.cta']?.content ?? siteSettings.mission}
           </p>
-          <PageActions block={blocks['home.cta']} dark fallback={[
+          <BlockDetails block={blocks['home.cta']} omit={['title','content']}/>
+                <PageActions block={blocks['home.cta']} dark fallback={[
             {label:t('common.contactUs'),url:'/contact'},{label:t('common.discover'),url:'/programs'}
           ]}/>
         </div>

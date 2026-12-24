@@ -11,9 +11,10 @@ function target(value){
 }
 
 export default function PageActions({block,fallback=[],dark=false}){
+  const defaults=block?.customActions?[]:fallback;
   const actions=[
-    [block?.ctaLabel || fallback[0]?.label,block?.ctaLink || fallback[0]?.url],
-    [block?.ctaLabel2 || fallback[1]?.label,block?.ctaLink2 || fallback[1]?.url]
+    [block?.ctaLabel || defaults[0]?.label,block?.ctaLink || defaults[0]?.url],
+    [block?.ctaLabel2 || defaults[1]?.label,block?.ctaLink2 || defaults[1]?.url]
   ].flatMap(([label,url])=>{const link=target(url);return label && link?[{label,...link}]:[];});
   if(!actions.length)return null;
   return <div className="mt-5 flex flex-wrap gap-3 justify-center">

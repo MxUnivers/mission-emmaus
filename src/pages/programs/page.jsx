@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import { useState } from 'react';
 import RegistrationModal from '../../components/RegistrationModal';
@@ -7,7 +8,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapProgram } from '../../lib/mapDbData';
-import { mockPrograms } from '../../mocks/data.js';
 
 function Programs() {
   const [page,setPage]=useState(1);
@@ -48,14 +48,14 @@ function Programs() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['programs.hero']?.title || t('sections.programs')}
+            {blocks['programs.hero']?.title ?? t('sections.programs')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['programs.hero']?.subtitle || t('programs.subtitle')}
+            {blocks['programs.hero']?.subtitle ?? t('programs.subtitle')}
           </p>
             <PageActions block={blocks['programs.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['programs.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Programs Grid */}
       <section className="py-10 md:py-14 bg-white">
@@ -160,7 +160,8 @@ function Programs() {
           <p className="text-white/80 text-sm md:text-base max-w-xl mx-auto mb-8">
             {t('programs.ctaSubtitle')}
           </p>
-          <PageActions block={blocks['programs.cta']} dark fallback={[
+          <BlockDetails block={blocks['programs.cta']} omit={['title','content']}/>
+                <PageActions block={blocks['programs.cta']} dark fallback={[
             {label:t('common.contactUs'),url:'/contact'},{label:t('common.seeEvents'),url:'/events'}
           ]}/>
         </div>

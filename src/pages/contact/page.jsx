@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import SocialLinks from '../../components/SocialLinks';
 import { contactValues } from '../../config/settings';
 import PageExtras from '../../components/PageExtras';
@@ -103,14 +104,14 @@ function Contact() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['contact.hero']?.title || t('contact.title')}
+            {blocks['contact.hero']?.title ?? t('contact.title')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['contact.hero']?.subtitle || t('contact.subtitle')}
+            {blocks['contact.hero']?.subtitle ?? t('contact.subtitle')}
           </p>
             <PageActions block={blocks['contact.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['contact.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Contact Info + Form */}
       <section className="py-10 md:py-14 bg-white">
@@ -127,6 +128,7 @@ function Contact() {
                 </h2>
                 {blocks['contact.info']?.subtitle && <p className="text-gray-600 mb-4">{blocks['contact.info'].subtitle}</p>}
                 {blocks['contact.info']?.content && <p className="text-gray-600 mb-4">{blocks['contact.info'].content}</p>}
+                <BlockDetails block={blocks['contact.info']} omit={['title','subtitle','content']}/>
                 <PageActions block={blocks['contact.info']}/>
                 <div className="space-y-6">
                   {contactValues(siteSettings.addresses,siteSettings.address).map(address=><div key={address} className="flex gap-4 items-start">
@@ -146,12 +148,13 @@ function Contact() {
                   {blocks['contact.map']?.image && <img className="w-full max-h-64 object-cover" src={blocks['contact.map'].image} alt={blocks['contact.map'].imageAlt || ''}/>}
                   <div className="text-center p-4 space-y-2">
                     <i className="ri-map-pin-2-line text-3xl text-amber-500 mb-2"></i>
-                    <p className="text-gray-500 text-sm">{blocks['contact.map']?.title || t('common.googleMaps')}</p>
+                    <p className="text-gray-500 text-sm">{blocks['contact.map']?.title ?? t('common.googleMaps')}</p>
                     <p className="text-sm">{blocks['contact.map']?.content}</p>
                     {contactValues(siteSettings.addresses,siteSettings.address).map(address=><a key={address} className="block underline text-amber-700" target="_blank" rel="noopener noreferrer"
                       href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address)}>{t('common.googleMaps')} · {address}</a>)}
                   </div>
                 </div>
+                <BlockDetails block={blocks['contact.map']} omit={['title','image','content']}/>
                 <PageActions block={blocks['contact.map']}/>
               </div>
 

@@ -30,7 +30,7 @@ export default function AdminPages(){
    catch(e){if(e.status===404)edit({key,page,section,isPublished:true,...defaults});else setMessage(e.message);}
  }
  function hero(p){openBlock(p+'.hero',p,'hero');}
- function change(k,v){setForm(f=>({...f,[k]:v}));}
+ function change(k,v){setForm(f=>({...f,[k]:v,...(/^cta(Label|Link)/.test(k)?{customActions:true}:{})}));}
  function tr(v,text){return {...(v && typeof v==='object'?v:{}),[lang]:text};}
  async function upload(file,attachment){if(!file)return;setBusy(true);try{const url=attachment?await uploadFile(file):await uploadImage(file);if(attachment)setAttachments(a=>[...a,{url,label:{fr:file.name}}]);else change('image',url);}catch(e){setMessage(e.message);}finally{setBusy(false);}}
  async function uploadItem(file,index){if(!file)return;setBusy(true);try{const image=await uploadImage(file);setItems(a=>a.map((v,n)=>n===index?{...v,image}:v));}catch(e){setMessage(e.message);}finally{setBusy(false);}}
@@ -61,6 +61,7 @@ export default function AdminPages(){
  <div className="flex flex-wrap gap-1">{langs.map(l=><button type="button" key={l} className={'border px-3 '+(lang===l?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</div>
  {fields.map(k=><label key={k} className="block">{k} ({lang})<textarea className="border p-2 w-full" value={form[k]?.[lang] || ''} onChange={e=>change(k,tr(form[k],e.target.value))}/></label>)}
  {['image','imageAlt','ctaLink','ctaLink2'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={form[k] || ''} onChange={e=>change(k,e.target.value)}/>{k==='image' && <><input type="file" accept="image/*" disabled={busy} onChange={e=>upload(e.target.files[0],false)}/>{form.image && <img src={form.image} alt="" className="h-24 object-contain"/>}</>}</label>)}
+ <label className="block"><input type="checkbox" checked={!!form.customActions} onChange={e=>change('customActions',e.target.checked)}/> Utiliser uniquement les actions renseignées dans ce bloc</label>
  <h2 className="font-bold">Éléments de liste ({lang})</h2>
  {items.map((item,i)=><div key={i} className="border p-2">{['title','text'].map(k=><label key={k} className="block">{k}<textarea className="border w-full" value={item[k]?.[lang] || ''} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,[k]:tr(v[k],e.target.value)}:v))}/></label>)}
  <label className="block">Image de l’élément<input className="border w-full" value={item.image || ''} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,image:e.target.value}:v))}/>

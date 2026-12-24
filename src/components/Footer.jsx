@@ -56,6 +56,7 @@ export default function Footer() {
             {siteSettings.footerAbout && blocks['footer.about']?.content && siteSettings.footerAbout!==blocks['footer.about'].content &&
               <p className="text-sm opacity-80">{siteSettings.footerAbout}</p>}
             {blocks['footer.about'] && <>
+              {blocks['footer.about'].title && <h4 className="font-semibold text-lg">{blocks['footer.about'].title}</h4>}
               {blocks['footer.about'].image && <img src={blocks['footer.about'].image} alt={blocks['footer.about'].imageAlt || ''} className="max-h-40 object-contain"/>}
               {[blocks['footer.about'].subtitle,blocks['footer.about'].content2,blocks['footer.about'].content3].filter(Boolean).map((v,i)=><p key={i} className="text-sm opacity-80 whitespace-pre-wrap">{v}</p>)}
               {(blocks['footer.about'].items || []).map((item,i)=><div key={i} className="text-sm">{item.image && <img src={item.image} alt="" className="max-h-24 object-contain"/>}<strong>{item.title}</strong> {item.text}</div>)}

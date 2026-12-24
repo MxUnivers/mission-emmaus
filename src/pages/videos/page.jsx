@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
 import PageActions from '../../components/PageActions';
@@ -10,7 +11,6 @@ import ContentComments from '../../components/ContentComments';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapVideo } from '../../lib/mapDbData';
-import { mockVideos } from '../../mocks/data.js';
 
 function Videos() {
   const [page,setPage]=useState(1);
@@ -73,14 +73,14 @@ function Videos() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['videos.hero']?.title || t('sections.videos')}
+            {blocks['videos.hero']?.title ?? t('sections.videos')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['videos.hero']?.subtitle || t('videos.subtitle')}
+            {blocks['videos.hero']?.subtitle ?? t('videos.subtitle')}
           </p>
             <PageActions block={blocks['videos.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['videos.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Featured Video Player */}
       {activeVideo && (
@@ -177,7 +177,8 @@ function Videos() {
           <p className="text-gray-600 text-sm md:text-base max-w-xl mx-auto mb-8">
             {t('videos.subscribeDesc')}
           </p>
-          <PageActions block={blocks['videos.subscribe']} fallback={[{label:'YouTube',url:siteSettings.social.youtube}]}/>
+          <BlockDetails block={blocks['videos.subscribe']} omit={['title','content']}/>
+                <PageActions block={blocks['videos.subscribe']} fallback={[{label:'YouTube',url:siteSettings.social.youtube}]}/>
         </div>
       </section>
       <Pagination page={page} setPage={setPage} total={total} loading={loading}/>

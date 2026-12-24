@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import { useState } from 'react';
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
@@ -6,7 +7,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapGalleryFolder } from '../../lib/mapDbData';
-import { mockGalleryFolders } from '../../mocks/data.js';
 
 function Gallery() {
   const [page,setPage]=useState(1);
@@ -35,14 +35,14 @@ function Gallery() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['gallery.hero']?.title || t('sections.gallery')}
+            {blocks['gallery.hero']?.title ?? t('sections.gallery')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['gallery.hero']?.subtitle || t('gallery.subtitle')}
+            {blocks['gallery.hero']?.subtitle ?? t('gallery.subtitle')}
           </p>
             <PageActions block={blocks['gallery.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['gallery.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Folders Grid */}
       <section className="py-10 md:py-14 bg-white">

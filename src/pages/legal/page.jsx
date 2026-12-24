@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiFetch } from '../../lib/api';
@@ -24,11 +25,12 @@ export default function Legal(){
        <PageActions block={hero} dark={!!hero?.image}/>
      </div>
    </header>
+   <div className="max-w-3xl mx-auto px-6"><BlockDetails block={hero} omit={['title','subtitle','image']}/></div>
    <section className="max-w-3xl mx-auto px-6 py-8 space-y-4">
      {error && <p role="status">{error}</p>}{doc?.subtitle && <p>{doc.subtitle}</p>}
      {doc?.image && <img src={doc.image} alt={doc.imageAlt || ''} className="max-h-80 object-contain"/>}
      {[doc?.content,doc?.content2,doc?.content3].filter(Boolean).map((v,i)=><p key={i} className="whitespace-pre-wrap">{v}</p>)}
-     {(doc?.items || []).map((item,i)=><div key={i}><strong>{item.title}</strong><p>{item.text}</p></div>)}
+     {(doc?.items || []).map((item,i)=><div key={i}>{item.image && <img src={item.image} alt="" className="max-h-48 object-contain"/>}<strong>{item.title}</strong><p>{item.text}</p></div>)}
      {(doc?.attachments || []).filter(a=>/^https?:\/\//i.test(a.url)).map((a,i)=><a key={i} className="block underline" href={a.url} target="_blank" rel="noopener noreferrer">{a.label || a.url}</a>)}
      <PageActions block={doc}/>
    </section>

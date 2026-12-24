@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import { useState } from 'react';
 import RegistrationModal from '../../components/RegistrationModal';
@@ -7,7 +8,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapCommunity } from '../../lib/mapDbData';
-import { mockCommunities } from '../../mocks/data.js';
 
 function Communities() {
   const [page,setPage]=useState(1);
@@ -37,14 +37,14 @@ function Communities() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['communities.hero']?.title || t('sections.communities')}
+            {blocks['communities.hero']?.title ?? t('sections.communities')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['communities.hero']?.subtitle || t('communities.subtitle')}
+            {blocks['communities.hero']?.subtitle ?? t('communities.subtitle')}
           </p>
             <PageActions block={blocks['communities.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['communities.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Intro */}
       <section className="py-10 md:py-14 bg-white">
@@ -53,7 +53,8 @@ function Communities() {
             <p className="text-gray-600 text-sm md:text-base leading-relaxed">
               {t('communities.intro')}
             </p>
-            <PageActions block={blocks['communities.intro']}/>
+            <BlockDetails block={blocks['communities.intro']} omit={['content']}/>
+                <PageActions block={blocks['communities.intro']}/>
           </div>
         </div>
       </section>
@@ -114,12 +115,13 @@ function Communities() {
             className="text-2xl md:text-3xl font-bold text-white mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['communities.cta']?.title || t('communities.notFound')}
+            {blocks['communities.cta']?.title ?? t('communities.notFound')}
           </h2>
           <p className="text-white/80 text-sm md:text-base max-w-xl mx-auto mb-8">
-            {blocks['communities.cta']?.content || t('communities.notFoundDesc')}
+            {blocks['communities.cta']?.content ?? t('communities.notFoundDesc')}
           </p>
-          <PageActions block={blocks['communities.cta']} dark fallback={[{label:t('common.contactUs'),url:'/contact'}]}/>
+          <BlockDetails block={blocks['communities.cta']} omit={['title','content']}/>
+                <PageActions block={blocks['communities.cta']} dark fallback={[{label:t('common.contactUs'),url:'/contact'}]}/>
         </div>
       </section>
       <Pagination page={page} setPage={setPage} total={total} loading={loading}/>

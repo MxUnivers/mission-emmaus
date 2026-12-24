@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
 import PageActions from '../../components/PageActions';
@@ -6,7 +7,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapEvent } from '../../lib/mapDbData';
-import { mockEvents } from '../../mocks/data.js';
 
 function Events() {
   const [page,setPage]=useState(1);
@@ -52,14 +52,14 @@ function Events() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['events.hero']?.title || t('sections.events')}
+            {blocks['events.hero']?.title ?? t('sections.events')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['events.hero']?.subtitle || t('events.subtitle')}
+            {blocks['events.hero']?.subtitle ?? t('events.subtitle')}
           </p>
             <PageActions block={blocks['events.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['events.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Filter */}
       <section className="py-6 bg-white border-b border-gray-100">

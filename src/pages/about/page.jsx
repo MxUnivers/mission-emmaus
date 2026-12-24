@@ -1,3 +1,4 @@
+import BlockDetails from '../../components/BlockDetails';
 import SocialLinks from '../../components/SocialLinks';
 import PageExtras from '../../components/PageExtras';
 import PageActions from '../../components/PageActions';
@@ -48,7 +49,9 @@ function About() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const goals = t('about.goalsList');
+  const goalItems = blocks['about.goals']?.items;
+  const fallbackGoals = t('about.goalsList');
+  const goals = goalItems?.length ? goalItems : (Array.isArray(fallbackGoals) ? fallbackGoals : []);
 
   return (
     <div>
@@ -65,14 +68,14 @@ function About() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {blocks['about.hero']?.title || t('about.title')}
+            {blocks['about.hero']?.title ?? t('about.title')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {blocks['about.hero']?.subtitle || t('about.subtitle')}
+            {blocks['about.hero']?.subtitle ?? t('about.subtitle')}
           </p>
             <PageActions block={blocks['about.hero']} dark/>
         </div>
-      </section>
+      </section><div className="max-w-5xl mx-auto px-5"><BlockDetails block={blocks['about.hero']} omit={['title','subtitle','image']}/></div>
 
       {/* Anchor Navigation */}
       <div className="sticky top-16 md:top-20 z-40 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
@@ -126,6 +129,7 @@ function About() {
                 <p className="text-gray-600 text-sm leading-relaxed">
                   {t('about.historyText3')}
                 </p>
+                <BlockDetails block={blocks['about.history']} omit={['title','image','content','content2','content3']}/>
                 <PageActions block={blocks['about.history']}/>
               </div>
             </div>
@@ -149,9 +153,10 @@ function About() {
                 {t('about.vision')}
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed">
-                {blocks['about.vision']?.content || siteSettings.vision}
+                {blocks['about.vision']?.content ?? siteSettings.vision}
               </p>
-              <PageActions block={blocks['about.vision']}/>
+              <BlockDetails block={blocks['about.vision']} omit={['title','content']}/>
+                <PageActions block={blocks['about.vision']}/>
             </div>
             {/* Mission */}
             <div className="bg-white rounded-2xl p-6 md:p-8 border border-gray-100">
@@ -165,9 +170,10 @@ function About() {
                 {t('about.mission')}
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed">
-                {blocks['about.mission']?.content || siteSettings.mission}
+                {blocks['about.mission']?.content ?? siteSettings.mission}
               </p>
-              <PageActions block={blocks['about.mission']}/>
+              <BlockDetails block={blocks['about.mission']} omit={['title','content']}/>
+                <PageActions block={blocks['about.mission']}/>
             </div>
           </div>
         </div>
@@ -202,7 +208,7 @@ function About() {
                   <p className="text-gray-500 text-xs leading-relaxed">
                     {value.block.content}
                   </p>
-                  <PageActions block={value.block}/>
+                  <BlockDetails block={value.block} omit={['title','image','content']}/><PageActions block={value.block}/>
                 </div>
               ))}
             </div>
@@ -249,7 +255,7 @@ function About() {
                   {siteSettings.pastor.name}
                 </h3>
                 <p className="text-amber-600 text-sm font-medium mb-4">
-                  {blocks['about.pastor']?.subtitle || siteSettings.pastor.title}
+                  {blocks['about.pastor']?.subtitle ?? siteSettings.pastor.title}
                 </p>
                 <p className="text-gray-600 text-sm leading-relaxed mb-4">
                   {t('about.pastorBio1')}
@@ -261,6 +267,7 @@ function About() {
                   {t('about.pastorBio3')}
                 </p>
                 <div className="mt-6"><SocialLinks/></div>
+                <BlockDetails block={blocks['about.pastor']} omit={['title','subtitle','image','content','content2','content3']}/>
                 <PageActions block={blocks['about.pastor']}/>
               </div>
             </div>
@@ -291,13 +298,16 @@ function About() {
                     <span className="text-white font-bold text-sm">{index + 1}</span>
                   </div>
                   <p className="text-white/90 text-sm leading-relaxed">
-                    {goal}
+                    {typeof goal==='string'?goal:goal.title}
                   </p>
+                  {goal?.image && <img src={goal.image} alt="" className="w-full max-h-48 object-contain mt-3"/>}
+                  {goal?.text && <p className="mt-2 text-white/90 text-sm whitespace-pre-wrap">{goal.text}</p>}
                 </div>
               ))}
             </div>
             <div className="mt-10 text-center">
-              <PageActions block={blocks['about.goals']} dark fallback={[{label:t('about.joinMission'),url:'/contact'}]}/>
+              <BlockDetails block={blocks['about.goals']} omit={['title','items']}/>
+                <PageActions block={blocks['about.goals']} dark fallback={[{label:t('about.joinMission'),url:'/contact'}]}/>
             </div>
           </div>
         </div>

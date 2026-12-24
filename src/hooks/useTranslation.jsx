@@ -61,7 +61,7 @@ export function TranslationProvider({children}) {
   const t=useCallback(key => {
     const binding=bindings[key];
     const value=binding && blocks[binding[0]]?.[binding[1]];
-    if (value && (typeof value === 'string' || Array.isArray(value))) {
+    if (typeof value === 'string' || Array.isArray(value)) {
       if (key === 'about.goalsList') return value.map(x=>x.title).filter(Boolean);
       return value;
     }

@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from '../../../hooks/useTranslation.jsx';
 import { dataClient } from '../../../lib/dataClient';
 import { mapEvent } from '../../../lib/mapDbData';
-import { mockEvents } from '../../../mocks/data.js';
 
 function EventDetail() {
   const { t, locale } = useTranslation();

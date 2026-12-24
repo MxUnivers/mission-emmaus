@@ -4,7 +4,6 @@ import { useTranslation } from '../../../hooks/useTranslation.jsx';
 import ContentComments from '../../../components/ContentComments';
 import { dataClient } from '../../../lib/dataClient';
 import { mapGalleryFolder } from '../../../lib/mapDbData';
-import { mockGalleryFolders } from '../../../mocks/data.js';
 
 function GalleryDetail() {
   const { id } = useParams();
