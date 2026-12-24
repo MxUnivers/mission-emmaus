@@ -110,6 +110,12 @@ try {
     body:JSON.stringify({email:'subscriber@example.test',name:'Abonné',community:'Jeunesse',consent:true})
   });
   assert.equal(subscription.status,202);
+  const confirmationJob=await mongoose.model('MailJob').findOne({to:'subscriber@example.test',kind:'transactional'}).lean();
+  const confirmationToken=new URL(confirmationJob.text.match(/https?:\/\/\S+/)[0]).searchParams.get('token');
+  const confirmed=await fetch(process.env.VITE_API_URL+'/api/newsletter/confirm',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:confirmationToken})
+  });
+  assert.equal(confirmed.status,200);
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Newsletter'}).click();
   await page.getByRole('button',{name:/subscriber@example.test/}).click();
@@ -117,6 +123,12 @@ try {
   await subscriber.getByLabel('Nouvelle note').fill('Suivi newsletter');
   await subscriber.getByRole('button',{name:'Ajouter une note'}).click();
   await subscriber.getByText(/Suivi newsletter/).waitFor();
+  page.once('dialog',dialog=>dialog.accept());
+  await subscriber.getByRole('button',{name:'Créer ou associer un compte'}).click();
+  await subscriber.getByText('Invitation mise en file d’envoi.').waitFor();
+  const invitation=await mongoose.model('MailJob').findOne({to:'subscriber@example.test',kind:'invitation'}).lean();
+  assert.ok(invitation);
+  const activationToken=new URL(invitation.text.match(/https?:\/\/\S+/)[0]).searchParams.get('token');
   await subscriber.getByRole('button',{name:'Fermer'}).click();
   await page.setViewportSize({width:1280,height:900});
   await page.getByRole('link',{name:'Contenus des pages'}).waitFor();
@@ -151,6 +163,12 @@ try {
   await page.getByText('Modifié par la modération',{exact:true}).waitFor();
   await page.goto(url+'/account');
   await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
+  await page.goto(url+'/activate-account?locale=en&token='+encodeURIComponent(activationToken));
+  await page.waitForFunction(()=>!new URLSearchParams(location.search).has('token'));
+  await page.getByLabel('Password',{exact:true}).fill('invited-password-12345');
+  await page.getByLabel('Confirm password',{exact:true}).fill('invited-password-12345');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('status').getByText('Account activated. You can sign in.').waitFor();
   await page.goto(url+'/newsletter?token=invalid&action=confirm-subscription&locale=zh');
   await page.getByRole('button',{name:'确认订阅'}).click();
   await page.getByRole('status').getByText('链接无效或已过期。').waitFor();

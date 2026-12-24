@@ -8,3 +8,14 @@ export const engagementUi={
   it:{notifications:'Notifiche',none:'Nessuna nuova notifica.',markRead:'Segna tutte come lette',publication:'Nuova pubblicazione',community:'Comunità',consent:'Acconsento a ricevere aggiornamenti via e-mail.',createAccount:'Crea un account',confirmSubscription:'Conferma la mia iscrizione',unsubscribe:'Annulla l’iscrizione',subscriptionReceived:'Se necessario, riceverai un’e-mail di conferma.',subscribed:'Iscrizione confermata.',unsubscribed:'Hai annullato l’iscrizione.',invalidLink:'Il link non è valido o è scaduto.'},
   pt:{notifications:'Notificações',none:'Nenhuma notificação nova.',markRead:'Marcar todas como lidas',publication:'Nova publicação',community:'Comunidade',consent:'Aceito receber novidades por e-mail.',createAccount:'Criar uma conta',confirmSubscription:'Confirmar a minha inscrição',unsubscribe:'Cancelar a inscrição',subscriptionReceived:'Se necessário, receberá um e-mail de confirmação.',subscribed:'Inscrição confirmada.',unsubscribed:'A sua inscrição foi cancelada.',invalidLink:'O link é inválido ou expirou.'}
 };
+const activation={
+  fr:['Activer mon compte','Compte activé. Vous pouvez vous connecter.','Les mots de passe diffèrent.'],
+  en:['Activate my account','Account activated. You can sign in.','The passwords do not match.'],
+  de:['Mein Konto aktivieren','Konto aktiviert. Sie können sich anmelden.','Die Passwörter stimmen nicht überein.'],
+  zh:['激活我的账户','账户已激活。您可以登录。','两次输入的密码不一致。'],
+  es:['Activar mi cuenta','Cuenta activada. Puede iniciar sesión.','Las contraseñas no coinciden.'],
+  it:['Attiva il mio account','Account attivato. Puoi accedere.','Le password non coincidono.'],
+  pt:['Ativar a minha conta','Conta ativada. Pode iniciar sessão.','As palavras-passe não coincidem.']
+};
+for(const [lang,[activateAccount,accountActivated,passwordMismatch]] of Object.entries(activation))
+  Object.assign(engagementUi[lang],{activateAccount,accountActivated,passwordMismatch});

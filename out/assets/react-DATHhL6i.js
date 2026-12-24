@@ -1,4 +1,4 @@
-import{n as e,r as t}from"./index-DX3KZMt5.js";import{n,t as r}from"./dist-BgBny4S0.js";import{n as i}from"./hls-DM7e7T9l.js";var a=t(e(),1),o=(e=>class extends e{static shadowRootOptions={...e.shadowRootOptions};static getTemplateHTML=(t,n={})=>{let{src:r,...i}=t;return`
+import{n as e,r as t}from"./index-Bh7X3gqc.js";import{n,t as r}from"./dist-BgBny4S0.js";import{n as i}from"./hls-DM7e7T9l.js";var a=t(e(),1),o=(e=>class extends e{static shadowRootOptions={...e.shadowRootOptions};static getTemplateHTML=(t,n={})=>{let{src:r,...i}=t;return`
         <script type="application/json" id="config">
           ${JSON.stringify(n.config||{}).replace(/</g,`\\u003c`)}
         <\/script>

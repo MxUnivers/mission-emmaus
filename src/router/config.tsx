@@ -29,11 +29,13 @@ import AdminSettings from "../pages/admin/settings/page.jsx";
 import AdminUsers from "../pages/admin/users/page.jsx";
 import SetupAdmin from "../pages/setup-admin/page.jsx";
 import ResetPassword from "../pages/reset-password/page.jsx";
+import ActivateAccount from "../pages/activate-account/page.jsx";
 
 const routes: RouteObject[] = [
   {path:"/legal/:slug",element:<Legal />},
   {path:"/newsletter",element:<Newsletter />},
   {path:"/account",element:<Account />},
+  {path:"/activate-account",element:<ActivateAccount />},
   {
     path: "/",
     element: <Home />,

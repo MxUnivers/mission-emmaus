@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/Modal';
 import { apiFetch } from '../../../lib/api';
+import { useAuth } from '../../../hooks/useAuth';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 export default function AdminNewsletter(){
+ const {role}=useAuth();
  const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1);
  const [message,setMessage]=useState(''),[subject,setSubject]=useState(''),[text,setText]=useState(''),[selected,setSelected]=useState([]);
  const [detail,setDetail]=useState(null),[detailMessage,setDetailMessage]=useState(''),[note,setNote]=useState('');
  const [notes,setNotes]=useState([]),[notesPage,setNotesPage]=useState(1),[notesPages,setNotesPages]=useState(1);
+ const [inviting,setInviting]=useState(false);
  async function load(){const r=await apiFetch('/api/newsletter?page='+page+'&limit=20');setRows(r.data);setPages(r.pagination.pages);}
  useEffect(()=>{let live=true;apiFetch('/api/newsletter?page='+page+'&limit=20').then(r=>{
    if(live){setRows(r.data);setPages(r.pagination.pages);}
@@ -26,7 +29,7 @@ export default function AdminNewsletter(){
    const r=await apiFetch('/api/newsletter/'+detail._id,{method:'PATCH',body:{
      name:detail.name,community:detail.community,language:detail.language
    }});
-   setDetail(r);setDetailMessage('Informations enregistrées.');await load();
+   setDetail(d=>({...d,...r}));setDetailMessage('Informations enregistrées.');await load();
  }catch(e){setDetailMessage(e.message);}}
  async function unsubscribe(){if(!confirm('Désabonner cette personne ?'))return;try{
    const r=await apiFetch('/api/newsletter/'+detail._id,{method:'PATCH',body:{status:'unsubscribed'}});
@@ -36,6 +39,15 @@ export default function AdminNewsletter(){
    await apiFetch('/api/newsletter/'+detail._id+'/notes',{method:'POST',body:{text:note}});
    setNote('');setNotesPage(1);await loadNotes(detail._id,1);
  }catch(e){setDetailMessage(e.message);}}
+ async function invite(){
+   if(!confirm(detail.accountInvitationPending?'Renvoyer une invitation à cet abonné ?':'Créer ou associer un compte pour cet abonné ?'))return;
+   setInviting(true);try{
+     const r=await apiFetch('/api/newsletter/'+detail._id+'/account',{method:'POST'});
+     setDetail(d=>({...d,user:r.user,accountInvitationPending:r.invitationPending,accountActive:r.active}));
+     setDetailMessage(r.queued?'Invitation mise en file d’envoi.':r.invitationPending?'Une invitation a déjà été demandée récemment.':'Compte associé.');
+     await load();
+   }catch(e){setDetailMessage(e.message);}finally{setInviting(false);}
+ }
  async function send(e){e.preventDefault();if(!confirm('Mettre ces e-mails en file d’envoi ?'))return;try{
    const r=await apiFetch('/api/newsletter/broadcast',{method:'POST',body:{subject,text,...(selected.length?{subscriberIds:selected}:{})}});
    setMessage(r.queued+' e-mails en attente.');setSelected([]);
@@ -58,6 +70,10 @@ export default function AdminNewsletter(){
      <h3 className="font-bold">{detail.email}</h3>
      <p>Statut · {detail.status}</p>
      {detail.user && <p>Compte associé · {detail.user}</p>}
+     {['superadmin','admin'].includes(role) && detail.status==='active' && (!detail.user || detail.accountInvitationPending) &&
+       <button type="button" disabled={inviting} className="border px-3 py-2" onClick={invite}>
+         {detail.accountInvitationPending?'Renvoyer l’invitation':'Créer ou associer un compte'}
+       </button>}
      <form className="space-y-2" onSubmit={save}>
        {['name','community'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full"
          value={detail[k] || ''} onChange={e=>setDetail({...detail,[k]:e.target.value})}/></label>)}
