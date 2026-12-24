@@ -1,6 +1,6 @@
 import NotificationBell from './NotificationBell';
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { siteSettings } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 import { useAuth } from '../hooks/useAuth';
@@ -9,10 +9,13 @@ export default function Navbar() {
   const { t, lang, changeLang } = useTranslation();
   const { user, logout, isAdmin } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [scrolled, setIsScrolled] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const {pathname}=useLocation();
+  const heroPaths=new Set(['/','/about','/communities','/programs','/events','/gallery','/videos','/contact']);
+  const isScrolled=scrolled || !heroPaths.has(pathname);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -21,6 +24,7 @@ export default function Navbar() {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+  useEffect(()=>{setIsOpen(false);setLangMenuOpen(false);setUserMenuOpen(false);},[pathname]);
 
   const navLinks = [
     { path: '/', label: t('nav.home') },

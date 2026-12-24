@@ -69,6 +69,7 @@ export default function NotificationBell({ user, dark }) {
       <div className="max-h-72 overflow-y-auto">
         {items.map(item=><Link key={item.type+item.id} to={item.url} onClick={()=>setOpen(false)}
           className="block border-t py-2 text-sm hover:underline">
+          {item.type==='contact' && <span className="font-semibold">{t('admin.messages')} · </span>}
           {item.title || t('engagement.publication')}
         </Link>)}
       </div>

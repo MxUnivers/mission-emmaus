@@ -65,6 +65,6 @@ export const siteSettings = {
 };
 
 export function contactValues(list,fallback){
-  const values=Array.isArray(list)?list.map(v=>String(v).trim()).filter(Boolean):[];
-  return [...new Set(values.length?values:[fallback].filter(Boolean))];
+  const values=Array.isArray(list)?list:[fallback];
+  return [...new Set(values.map(v=>String(v ?? '').trim()).filter(Boolean))];
 }

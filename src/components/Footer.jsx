@@ -2,6 +2,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { siteSettings, contactValues } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 import PageActions from './PageActions';
+import PageExtras from './PageExtras';
 
 export default function Footer() {
   const navigate=useNavigate();
@@ -50,10 +51,15 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-inherit opacity-80 text-sm leading-relaxed mb-4">
-              {blocks['footer.about']?.content || siteSettings.footerAbout || t('footer.aboutText')}
+              {blocks['footer.about'] ? blocks['footer.about'].content : (siteSettings.footerAbout ?? t('footer.aboutText'))}
             </p>
             {siteSettings.footerAbout && blocks['footer.about']?.content && siteSettings.footerAbout!==blocks['footer.about'].content &&
               <p className="text-sm opacity-80">{siteSettings.footerAbout}</p>}
+            {blocks['footer.about'] && <>
+              {blocks['footer.about'].image && <img src={blocks['footer.about'].image} alt={blocks['footer.about'].imageAlt || ''} className="max-h-40 object-contain"/>}
+              {[blocks['footer.about'].subtitle,blocks['footer.about'].content2,blocks['footer.about'].content3].filter(Boolean).map((v,i)=><p key={i} className="text-sm opacity-80 whitespace-pre-wrap">{v}</p>)}
+              {(blocks['footer.about'].items || []).map((item,i)=><div key={i} className="text-sm">{item.image && <img src={item.image} alt="" className="max-h-24 object-contain"/>}<strong>{item.title}</strong> {item.text}</div>)}
+            </>}
             <PageActions block={blocks['footer.about']} dark/>
             <div className="flex gap-3">
               {['x','tiktok'].filter(k=>siteSettings.social[k]).map(k=><a key={k} href={siteSettings.social[k]} target="_blank" rel="noopener noreferrer" className="text-sm underline">{k}</a>)}
@@ -62,6 +68,7 @@ export default function Footer() {
                   href={siteSettings.social.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label="Facebook"
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-amber-500 transition-colors"
                 >
                   <i className="ri-facebook-fill text-sm"></i>
@@ -72,6 +79,7 @@ export default function Footer() {
                   href={siteSettings.social.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label="Instagram"
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-amber-500 transition-colors"
                 >
                   <i className="ri-instagram-line text-sm"></i>
@@ -82,6 +90,7 @@ export default function Footer() {
                   href={siteSettings.social.youtube}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label="YouTube"
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-amber-500 transition-colors"
                 >
                   <i className="ri-youtube-fill text-sm"></i>
@@ -92,6 +101,7 @@ export default function Footer() {
                   href={siteSettings.social.twitter}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label="Twitter"
                   className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-amber-500 transition-colors"
                 >
                   <i className="ri-twitter-x-line text-sm"></i>
@@ -162,6 +172,7 @@ export default function Footer() {
           </div>
         </div>
 
+        <PageExtras page="footer" dark/>
         {/* Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="opacity-75 text-sm text-center sm:text-left">

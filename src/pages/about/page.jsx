@@ -9,14 +9,22 @@ import useActiveSection from '../../hooks/useActiveSection.jsx';
 function About() {
   const { t, blocks } = useTranslation();
   const navigate = useNavigate();
+  const faceToFace=blocks['about.face-to-face'];
+  const valueIcons={love:'ri-heart-3-line',word:'ri-book-open-line',community:'ri-community-line',
+    service:'ri-hand-heart-line',mission:'ri-earth-line',excellence:'ri-lightbulb-line'};
+  const values=Object.values(blocks)
+    .filter(b=>b.key.startsWith('about.values.'))
+    .sort((a,b)=>(a.order || 0)-(b.order || 0))
+    .map(b=>({block:b,icon:valueIcons[b.key.slice('about.values.'.length)] || 'ri-heart-3-line'}));
 
-  const sectionIds = ['histoire', 'vision', 'valeurs', 'pasteur', 'objectifs'];
+  const sectionIds = ['histoire', 'vision', 'valeurs', 'face-a-face', 'pasteur', 'objectifs'];
   const activeSection = useActiveSection(sectionIds);
 
   const anchorLinks = [
     { id: 'histoire', label: t('about.history'), icon: 'ri-history-line' },
     { id: 'vision', label: t('about.vision'), icon: 'ri-eye-line' },
-    { id: 'valeurs', label: t('about.values'), icon: 'ri-heart-3-line' },
+    ...(values.length?[{id:'valeurs',label:t('about.values'),icon:'ri-heart-3-line'}]:[]),
+    ...(faceToFace?[{id:'face-a-face',label:faceToFace.title || 'Face-à-face',icon:'ri-chat-3-line'}]:[]),
     { id: 'pasteur', label: t('about.pastor'), icon: 'ri-user-star-line' },
     { id: 'objectifs', label: t('about.goals'), icon: 'ri-flag-line' },
   ];
@@ -39,19 +47,6 @@ function About() {
     navigate(path);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const defaultValues = [
-    { icon: 'ri-heart-3-line', key: 'love' },
-    { icon: 'ri-book-open-line', key: 'word' },
-    { icon: 'ri-community-line', key: 'community' },
-    { icon: 'ri-hand-heart-line', key: 'service' },
-    { icon: 'ri-earth-line', key: 'mission' },
-    { icon: 'ri-lightbulb-line', key: 'excellence' },
-  ];
-  const values=[...defaultValues,...Object.values(blocks)
-    .filter(b=>b.key.startsWith('about.values.') && !defaultValues.some(v=>'about.values.'+v.key===b.key))
-    .sort((a,b)=>(a.order || 0)-(b.order || 0))
-    .map(b=>({key:b.key.slice('about.values.'.length),icon:'ri-heart-3-line'}))];
 
   const goals = t('about.goalsList');
 
@@ -179,7 +174,7 @@ function About() {
       </section>
 
       {/* Values */}
-      <section id="valeurs" className="py-10 md:py-14 bg-white">
+      {!!values.length && <section id="valeurs" className="py-10 md:py-14 bg-white">
         <div className="w-full px-4 md:px-6 lg:px-8">
           <div className="max-w-5xl mx-auto">
             <div className="text-center mb-8 md:mb-10">
@@ -201,18 +196,34 @@ function About() {
                     <i className={`${value.icon} text-amber-600 text-xl`}></i>
                   </div>
                   <h3 className="font-semibold text-gray-900 mb-2 text-sm">
-                    {blocks['about.values.'+value.key]?.title || t(`about.valuesList.${value.key}.title`)}
+                    {value.block.title}
                   </h3>
+                  {value.block.image && <img src={value.block.image} alt={value.block.imageAlt || ''} className="w-full h-40 object-cover rounded-lg mb-3"/>}
                   <p className="text-gray-500 text-xs leading-relaxed">
-                    {blocks['about.values.'+value.key]?.content || t(`about.valuesList.${value.key}.desc`)}
+                    {value.block.content}
                   </p>
-                  <PageActions block={blocks['about.values.'+value.key]}/>
+                  <PageActions block={value.block}/>
                 </div>
               ))}
             </div>
           </div>
         </div>
-      </section>
+      </section>}
+
+      {faceToFace && <section id="face-a-face" className="py-10 md:py-14 bg-[#FAF8F5]">
+        <div className="max-w-5xl mx-auto px-5 space-y-4">
+          <h2 className="text-2xl md:text-3xl font-bold">{faceToFace.title || 'Face-à-face'}</h2>
+          {faceToFace.subtitle && <p className="text-gray-600">{faceToFace.subtitle}</p>}
+          {faceToFace.image && <img src={faceToFace.image} alt={faceToFace.imageAlt || ''} className="w-full max-h-96 object-cover rounded-xl"/>}
+          {[faceToFace.content,faceToFace.content2,faceToFace.content3].filter(Boolean).map((text,i)=><p key={i} className="whitespace-pre-wrap text-gray-700">{text}</p>)}
+          {!!faceToFace.items?.length && <div className="grid gap-4 md:grid-cols-2">{faceToFace.items.map((item,i)=><article key={i} className="bg-white p-5 rounded-xl space-y-2">
+            {item.image && <img src={item.image} alt="" className="w-full max-h-64 object-cover rounded-lg"/>}
+            {item.title && <h3 className="font-semibold text-lg">{item.title}</h3>}
+            {item.text && <p className="whitespace-pre-wrap text-gray-700">{item.text}</p>}
+          </article>)}</div>}
+          <PageActions block={faceToFace}/>
+        </div>
+      </section>}
 
       {/* Pastor */}
       <section id="pasteur" className="py-10 md:py-14 bg-[#FAF8F5]">

@@ -6,6 +6,7 @@ import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { makeSilentVideo } from './fixtures/silent-video.mjs';
 
 // Les deux projets doivent être installés côte à côte. Aucun accès à la base de production.
 const apiRequire=createRequire(new URL('../../mission-emmaus-api/package.json',import.meta.url));
@@ -33,7 +34,8 @@ try {
   const webPort=portProbe.address().port;
   await new Promise(resolve=>portProbe.close(resolve));
   Object.assign(process.env,{NODE_ENV:'test',MONGO_URI:uri,JWT_SECRET:randomBytes(48).toString('hex'),
-    REDIS_URL:'',SMTP_HOST:'',MAIL_FROM:'',FRONTEND_URL:'http://127.0.0.1:'+webPort,BASE_PATH:'/'});
+    REDIS_URL:'',SMTP_HOST:'',MAIL_FROM:'',IMAGEKIT_PUBLIC_KEY:'test-public',IMAGEKIT_PRIVATE_KEY:'test-private',
+    IMAGEKIT_URL_ENDPOINT:'https://example.test',FRONTEND_URL:'http://127.0.0.1:'+webPort,BASE_PATH:'/'});
   const {createApp}=await import('../../mission-emmaus-api/src/app.js');
   const {User}=await import('../../mission-emmaus-api/src/models/User.js');
   const {SiteSettings}=await import('../../mission-emmaus-api/src/models/SiteSettings.js');
@@ -50,8 +52,16 @@ try {
   const url='http://127.0.0.1:'+web.httpServer.address().port;
   browser=await chromium.launch({executablePath:chromePath,headless:true,args:['--disable-background-networking']});
   const context=await browser.newContext({viewport:{width:390,height:844}});
+  let videoFixture,videoUploads=0;
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
+    if(u.hostname==='upload.imagekit.io' && u.pathname==='/api/v1/files/upload'){
+      videoUploads++;
+      return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},
+        body:JSON.stringify({url:url+'/test-video.webm'})});
+    }
+    if(u.hostname==='127.0.0.1' && u.pathname==='/test-video.webm' && videoFixture)
+      return route.fulfill({status:200,contentType:'video/webm',body:videoFixture});
     return ['127.0.0.1','localhost'].includes(u.hostname) || ['data:','blob:'].includes(u.protocol)
       ?route.continue():route.abort();
   });
@@ -61,8 +71,28 @@ try {
   await page.goto(url+'/login');
   await page.locator('input[type=email]').fill('ui@example.test');
   await page.locator('input[type=password]').fill('ui-test-password-123');
+  const streamConnected=page.waitForResponse(r=>r.url().includes('/api/notifications/stream') && r.status()===200);
   await page.locator('button[type=submit]').click();
   await page.waitForURL('**/admin',{waitUntil:'commit',timeout:15000});
+  await streamConnected;
+  const contactPage=await context.newPage();
+  await contactPage.goto(url+'/contact');
+  await contactPage.locator('[name=name]').fill('Contact de test');
+  await contactPage.locator('[name=email]').fill('contact-ui@example.test');
+  const subject=contactPage.getByRole('combobox');
+  await subject.fill('Renseignement général');
+  await subject.press('Enter');
+  await contactPage.locator('[name=message]').fill('Message reçu en direct');
+  const submitted=contactPage.waitForResponse(r=>r.url().includes('/api/messages') && r.request().method()==='POST' && r.status()===201);
+  await contactPage.locator('form:has(textarea[name=message]) button[type=submit]').click();
+  await submitted;
+  await contactPage.close();
+  await page.getByRole('button',{name:'Notifications',exact:true}).click();
+  await page.getByRole('link',{name:/Renseignement général/}).click();
+  const contactDialog=page.getByRole('dialog',{name:'Message de contact'});
+  await contactDialog.getByText('Message reçu en direct',{exact:true}).waitFor();
+  await contactDialog.getByRole('button',{name:'Fermer',exact:true}).first().click();
+  await page.goto(url+'/admin');
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Contenus des pages'}).click();
   await page.getByRole('button',{name:'Gérer la bannière about',exact:true}).click();
@@ -75,6 +105,37 @@ try {
   await dialog.getByLabel('ctaLink',{exact:true}).fill('/contact');
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
+  await page.getByText('Sections des pages',{exact:true}).click();
+  await page.getByRole('button',{name:'Gérer Face-à-face',exact:true}).click();
+  await dialog.getByLabel('content (fr)',{exact:true}).fill('Rencontres de la communauté');
+  await dialog.getByRole('button',{name:'Ajouter un élément'}).click();
+  await dialog.getByLabel('title',{exact:true}).fill('Une rencontre');
+  await dialog.getByLabel('text',{exact:true}).fill('Questions et réponses');
+  await dialog.getByRole('button',{name:'EN',exact:true}).click();
+  await dialog.getByLabel('content (en)',{exact:true}).fill('Community conversations');
+  await dialog.getByRole('button',{name:'FR',exact:true}).click();
+  await dialog.getByLabel('Publié',{exact:true}).check();
+  await dialog.getByRole('button',{name:'Enregistrer'}).click();
+  await dialog.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Valeur Amour',exact:true}).click();
+  await dialog.getByLabel('title (fr)',{exact:true}).fill('Valeur de test');
+  await dialog.getByLabel('content (fr)',{exact:true}).fill('Description de la valeur');
+  await dialog.getByRole('button',{name:'Enregistrer'}).click();
+  await dialog.waitFor({state:'hidden'});
+  const preview=await context.newPage();
+  await preview.goto(url+'/about');
+  await preview.getByRole('heading',{name:'Valeur de test',exact:true}).waitFor();
+  await preview.goto(url+'/about?locale=en');
+  await preview.getByText('Community conversations',{exact:true}).waitFor();
+  await preview.goto(url+'/about?locale=fr');
+  await page.getByRole('button',{name:'Valeur Amour',exact:true}).click();
+  await dialog.getByLabel('Publié',{exact:true}).uncheck();
+  await dialog.getByRole('button',{name:'Enregistrer'}).click();
+  await dialog.waitFor({state:'hidden'});
+  await preview.reload();
+  await preview.getByRole('heading',{name:'Face-à-face',exact:true}).waitFor();
+  assert.equal(await preview.getByRole('heading',{name:'Valeur de test',exact:true}).count(),0);
+  await preview.close();
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:/Galerie/}).click();
   await page.getByRole('button',{name:'+ Créer une galerie'}).click();
@@ -84,6 +145,26 @@ try {
   await gallery.waitFor({state:'hidden'});
   await page.getByRole('button',{name:/Galerie de test/}).click();
   await page.getByText('Galerie de test · 0/10 photos').waitFor();
+  videoFixture=await makeSilentVideo(page);
+  await page.getByRole('button',{name:'Ouvrir le menu'}).click();
+  await page.getByRole('link',{name:'Vidéos',exact:true}).click();
+  await page.getByRole('button',{name:'Ajouter',exact:true}).click();
+  const videoDialog=page.getByRole('dialog',{name:'Vidéos'});
+  await videoDialog.getByLabel('title (fr)').fill('Vidéo de test');
+  await videoDialog.locator('input[type=date]').fill('2030-01-01');
+  await videoDialog.locator('input[type=file][accept="video/*"]').setInputFiles({
+    name:'test.webm',mimeType:'video/webm',buffer:videoFixture});
+  await page.waitForFunction(expected=>Array.from(document.querySelectorAll('input[type=url]')).some(i=>i.value===expected),url+'/test-video.webm');
+  assert.equal(videoUploads,1);
+  await videoDialog.getByRole('button',{name:'Enregistrer'}).click();
+  await videoDialog.waitFor({state:'hidden'});
+  await page.goto(url+'/videos');
+  await page.getByRole('button',{name:'Regarder',exact:true}).click();
+  await page.waitForFunction(()=>{const v=document.querySelector('video');return v && v.readyState>=2;});
+  assert.equal(await page.locator('video').getAttribute('src'),url+'/test-video.webm');
+  await page.locator('video').evaluate(v=>{v.muted=true;return v.play();});
+  await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0.1);
+  await page.goto(url+'/admin/gallery');
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Administrateurs'}).click();
   await page.getByRole('button',{name:/ui@example.test/}).click();
@@ -132,7 +213,42 @@ try {
   await subscriber.getByRole('button',{name:'Fermer'}).click();
   await page.setViewportSize({width:1280,height:900});
   await page.getByRole('link',{name:'Contenus des pages'}).waitFor();
+  await page.goto(url+'/admin/settings');
+  await page.locator('textarea[name=addresses]').fill('Adresse de test');
+  await page.locator('textarea[name=whatsappNumbers]').fill('+225 01 23 45 67 89');
+  await page.getByLabel('social.facebook',{exact:true}).fill('https://facebook.com/test');
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/settings') && r.request().method()==='PUT' && r.status()===200),
+    page.getByRole('button',{name:'Enregistrer',exact:true}).click()]);
+  const settingsToken=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
+  const putBlock=async(key,body)=>{
+    const r=await fetch(process.env.VITE_API_URL+'/api/pages/'+key,{method:'PUT',headers:{
+      Authorization:'Bearer '+settingsToken,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(r.status,200);
+  };
+  await putBlock('footer.notice',{key:'footer.notice',page:'footer',title:{fr:'Avis du pied de page'},
+    content:{fr:'Information du pied de page'},attachments:[{label:{fr:'Document du pied de page'},url:'https://example.test/document.pdf'}],isPublished:true});
+  await putBlock('legal.privacy',{key:'legal.privacy',page:'legal',title:{fr:'Confidentialité personnalisée'},
+    content:{fr:'Texte de confidentialité'},attachments:[{label:{fr:'Document de confidentialité'},url:'https://example.test/privacy.pdf'}],isPublished:true});
+  await page.goto(url+'/contact');
+  await page.locator('footer').getByText('Adresse de test',{exact:true}).waitFor();
+  await page.locator('footer').getByRole('link',{name:'Document du pied de page'}).waitFor();
+  await page.goto(url+'/legal/privacy');
+  await page.getByRole('heading',{name:'Confidentialité personnalisée'}).waitFor();
+  await page.getByRole('link',{name:'Document de confidentialité'}).waitFor();
+  await page.goto(url+'/admin/settings');
+  for(const selector of ['textarea[name=addresses]','textarea[name=whatsappNumbers]','input[name="social.facebook"]'])
+    await page.locator(selector).fill('');
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/settings') && r.request().method()==='PUT' && r.status()===200),
+    page.getByRole('button',{name:'Enregistrer',exact:true}).click()]);
+  await page.goto(url+'/contact');
+  await page.locator('textarea[name=message]').waitFor();
+  assert.equal(await page.getByText('Adresse de test',{exact:true}).count(),0);
+  assert.equal(await page.locator('footer a[href^="https://wa.me/"]').count(),0);
+  assert.equal(await page.locator('footer a[href="https://facebook.com/test"]').count(),0);
   await page.goto(url+'/about');
+  await page.getByRole('heading',{name:'Face-à-face',exact:true}).waitFor();
+  await page.getByText('Rencontres de la communauté',{exact:true}).waitFor();
+  await page.getByText('Questions et réponses',{exact:true}).waitFor();
   await page.getByRole('heading',{name:/À propos|Emmaüs/}).first().waitFor();
   await page.getByRole('button',{name:'Accueil personnalisé',exact:true}).first().waitFor();
   const action=page.getByRole('link',{name:'Écrire à la mission'});

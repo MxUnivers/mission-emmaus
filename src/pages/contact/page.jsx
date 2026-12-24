@@ -142,15 +142,15 @@ function Contact() {
                 <div className="mt-8 space-y-3"><h3 className="font-semibold">{t('common.followUs')}</h3><SocialLinks/></div>
 
                 {/* Map placeholder */}
-                <div className="mt-8 rounded-xl overflow-hidden border border-gray-100 h-48 md:h-64 bg-[#FAF8F5] flex items-center justify-center">
-                  {blocks['contact.map']?.image ? <img className="w-full h-full object-cover" src={blocks['contact.map'].image} alt={blocks['contact.map'].title || ''}/> :
-                  <div className="text-center p-4">
+                <div className="mt-8 rounded-xl overflow-hidden border border-gray-100 min-h-48 md:min-h-64 bg-[#FAF8F5] flex flex-col justify-center">
+                  {blocks['contact.map']?.image && <img className="w-full max-h-64 object-cover" src={blocks['contact.map'].image} alt={blocks['contact.map'].imageAlt || ''}/>}
+                  <div className="text-center p-4 space-y-2">
                     <i className="ri-map-pin-2-line text-3xl text-amber-500 mb-2"></i>
                     <p className="text-gray-500 text-sm">{blocks['contact.map']?.title || t('common.googleMaps')}</p>
                     <p className="text-sm">{blocks['contact.map']?.content}</p>
-                    {siteSettings.address && <a className="underline text-amber-700" target="_blank" rel="noopener noreferrer"
-                      href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(siteSettings.address)}>{t('common.googleMaps')}</a>}
-                  </div>}
+                    {contactValues(siteSettings.addresses,siteSettings.address).map(address=><a key={address} className="block underline text-amber-700" target="_blank" rel="noopener noreferrer"
+                      href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address)}>{t('common.googleMaps')} · {address}</a>)}
+                  </div>
                 </div>
                 <PageActions block={blocks['contact.map']}/>
               </div>

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
 import { siteSettings } from '../config/settings';
+import NotificationBell from './NotificationBell';
 
 export default function AdminLayout() {
   const { user, logout, role, isAdmin, loading } = useAuth();
@@ -205,11 +206,11 @@ export default function AdminLayout() {
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="flex items-center gap-3 px-4 py-3 border-b lg:hidden" style={{ backgroundColor: 'white' }}>
+        <header className="flex items-center gap-3 px-4 py-3 border-b" style={{ backgroundColor: 'white' }}>
           <button
             aria-label="Ouvrir le menu"
             onClick={() => setSidebarOpen(true)}
-            className="w-8 h-8 flex items-center justify-center rounded-md"
+            className="w-8 h-8 flex items-center justify-center rounded-md lg:hidden"
             style={{ color: siteSettings.colors.text }}
           >
             <i className="ri-menu-line text-xl"></i>
@@ -217,6 +218,7 @@ export default function AdminLayout() {
           <h1 className="text-sm font-semibold" style={{ color: siteSettings.colors.text }}>
             Admin
           </h1>
+          <div className="ml-auto"><NotificationBell user={user} dark/></div>
         </header>
 
         <main className="flex-1 p-4 md:p-6 overflow-auto">
