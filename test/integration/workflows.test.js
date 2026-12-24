@@ -70,15 +70,24 @@ before(async()=>{
  const seedUri=mongo.getUri('emmaus_seed_test'),uri=mongo.getUri('emmaus_workflow_test');
  assert.equal(new URL(uri).hostname,'127.0.0.1');
  await command('src/seed/prepare-db.js',seedUri);
+ await command('src/seed/seed-banners.js',seedUri);
+ await command('src/seed/seed-banners.js',seedUri);
  await command('src/seed/seed.js',seedUri);
  await command('src/seed/seed.js',seedUri);
  const seedClient=await mongoose.createConnection(seedUri,{autoCreate:false,autoIndex:false}).asPromise();
  try{
+   const collectionNames=async()=> (await seedClient.db.listCollections({},{nameOnly:true}).toArray()).map(c=>c.name).sort();
+   const beforeInventory=await collectionNames();
+   const inventory=await command('src/seed/inventory-db.js',seedUri);
+   assert.ok(inventory.stdout.includes('## emmaus_seed_test'));
+   assert.ok(inventory.stdout.includes('- `pagecontents`'));
+   assert.deepEqual(await collectionNames(),beforeInventory);
    assert.equal(await seedClient.collection('users').countDocuments({email:'seed@example.test'}),1);
    assert.ok(await seedClient.collection('programs').countDocuments()>0);
    assert.ok(await seedClient.collection('communities').countDocuments()>0);
    assert.ok(await seedClient.collection('galleryfolders').countDocuments()>0);
    assert.ok(await seedClient.collection('pagecontents').countDocuments()>0);
+   assert.equal(await seedClient.collection('pagecontents').countDocuments({section:'hero'}),8);
  }finally{await seedClient.close();}
  await command('src/seed/prepare-db.js',uri);
  await mongoose.connect(uri,{autoCreate:false,autoIndex:false});
@@ -114,10 +123,16 @@ after(async()=>{
 test('parcours complets sur MongoDB et SMTP locaux',async t=>{
  await t.test('collections, comptes et accès privés',async()=>{
    assert.equal((await ok('/api/ready')).ready,true);
+   process.env.REDIS_URL='redis://127.0.0.1:1';
+   try{assert.equal((await request('/api/ready')).status,503);}
+   finally{process.env.REDIS_URL='';}
    assert.equal((await request('/api/users')).status,401);
    assert.equal((await request('/api/users',{token:visitorToken})).status,403);
    const note=await ok('/api/users/'+visitor._id+'/notes',{method:'POST',token:adminToken,body:{text:'Note de suivi'}});
    assert.equal(note.notes.length,1);
+   await ok('/api/users/'+visitor._id+'/notes',{method:'POST',token:adminToken,body:{text:'Deuxième note'}});
+   const notePage=await ok('/api/users/'+visitor._id+'/notes?page=2&limit=1',{token:adminToken});
+   assert.equal(notePage.pagination.total,2);assert.equal(notePage.data[0].text,'Note de suivi');
    const users=await ok('/api/users?page=2&limit=1',{token:adminToken});
    assert.equal(users.data.length,1);assert.equal(users.pagination.total,3);
    const updated=await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{emailNotifications:false}});
@@ -141,6 +156,19 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    const raw=await ok('/api/settings?lang=raw',{token:adminToken});
    assert.equal(raw.pastor.title.fr,'Titre');assert.equal(raw.email,'private@example.test');
  });
+ await t.test('traductions administrables et lecture localisée',async()=>{
+   assert.equal((await request('/api/translations?flat=true&lang=raw')).status,401);
+   assert.equal((await request('/api/translations',{method:'POST',token:adminToken,
+     body:{namespace:'nav',key:'__proto__.bad',values:{fr:'Texte'}}})).status,400);
+   const created=await ok('/api/translations',{method:'POST',token:adminToken,
+     body:{namespace:'nav',key:'home',values:{fr:'Accueil',en:'Home'}}},201);
+   await ok('/api/translations/'+created._id,{method:'PUT',token:adminToken,
+     body:{namespace:'nav',key:'home',values:{fr:'Accueil modifié',en:'Edited home'}}});
+   const localized=await ok('/api/translations?lang=en');
+   assert.equal(localized.nav.home,'Edited home');
+   const flat=await ok('/api/translations?flat=true&lang=raw&limit=1',{token:adminToken});
+   assert.equal(flat.pagination.total,1);assert.equal(flat.data[0].values.fr,'Accueil modifié');
+ });
  await t.test('pages, langues, pagination et brouillons',async()=>{
    for(let i=0;i<4;i++)await ok('/api/pages/'+encodeURIComponent('about.extra.'+i),{
      method:'PUT',token:adminToken,body:{key:'about.extra.'+i,page:'about',title:{fr:'Titre '+i,en:'Title '+i},content:{fr:'Contenu '+i},isPublished:i!==3}
@@ -160,6 +188,13 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    await ok('/api/newsletter/confirm',{method:'POST',body:{token:new URL(link).searchParams.get('token')}});
    const sub=await NewsletterSubscriber.findOne({email:visitor.email}).lean();
    assert.equal(sub.status,'active');assert.equal(String(sub.user),String(visitor._id));
+   await ok('/api/newsletter/'+sub._id,{method:'PATCH',token:adminToken,body:{community:'Jeunesse',language:'en'}});
+   await ok('/api/newsletter/'+sub._id+'/notes',{method:'POST',token:adminToken,body:{text:'Premier suivi'}});
+   await ok('/api/newsletter/'+sub._id+'/notes',{method:'POST',token:adminToken,body:{text:'Second suivi'}});
+   const notes=await ok('/api/newsletter/'+sub._id+'/notes?page=2&limit=1',{token:adminToken});
+   assert.equal(notes.pagination.total,2);assert.equal(notes.data[0].text,'Premier suivi');
+   assert.equal((await request('/api/newsletter/'+sub._id+'/notes')).status,401);
+   assert.equal((await request('/api/newsletter/'+sub._id,{method:'PATCH',token:adminToken,body:{status:'active'}})).status,400);
  });
  await t.test('publication et notification en direct',async()=>{
    await delay(30);
@@ -189,6 +224,24 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
    const detail=await ok('/api/gallery/folders/'+folder._id);
    assert.equal(detail.images.length,10);
+ });
+ await t.test('désactivation des notifications et fermeture du flux',async()=>{
+   const stream=await fetch(base+'/api/notifications/stream',{headers:{Authorization:'Bearer '+visitorToken}});
+   const reader=stream.body.getReader();await reader.read();
+   try{
+     await ok('/api/users/'+visitor._id,{method:'PATCH',token:adminToken,body:{notificationsEnabled:false}});
+     const end=await Promise.race([reader.read(),delay(5000).then(()=>{throw Error('Flux non fermé');})]);
+     assert.equal(end.done,true);
+     const feed=await ok('/api/notifications',{token:visitorToken});assert.equal(feed.unread,0);
+     await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{notificationsEnabled:false}});
+     const message=await ok('/api/messages',{method:'POST',body:{name:'Contact',email:'optout@example.test',
+       subject:'Renseignement général',message:'Bonjour'}},201);
+     assert.equal(await MailJob.countDocuments({key:{$regex:'^contact:'+message.id+':'}}),1);
+   }finally{
+     await reader.cancel().catch(()=>{});
+     await ok('/api/users/'+visitor._id,{method:'PATCH',token:adminToken,body:{notificationsEnabled:true}});
+     await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{notificationsEnabled:true}});
+   }
  });
  await t.test('contacts distribués aux administrateurs autorisés et SMTP local',async()=>{
    await User.updateOne({_id:second._id},{$set:{emailNotifications:true}});

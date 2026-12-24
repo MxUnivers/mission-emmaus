@@ -1,5 +1,7 @@
 import { privateCache } from '../middleware/privateCache.js';
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
 import { body, validationResult } from 'express-validator';
 import { NewsletterSubscriber as Subscriber } from '../models/NewsletterSubscriber.js';
 import { User } from '../models/User.js';
@@ -46,6 +48,50 @@ router.get('/',auth,manage,privateCache,asyncHandler(async(req,res)=>{
   if(['active','pending','unsubscribed'].includes(req.query.status)) filter.status=req.query.status;
   const [data,total]=await Promise.all([Subscriber.find(filter).sort({createdAt:-1}).skip(skip).limit(limit).lean(),Subscriber.countDocuments(filter)]);
   res.json({data,pagination:{page,limit,total,pages:Math.ceil(total/limit)||1}});
+}));
+router.get('/:id',auth,manage,privateCache,asyncHandler(async(req,res)=>{
+  const subscriber=await Subscriber.findById(req.params.id).lean();
+  if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
+  res.json(subscriber);
+}));
+router.patch('/:id',auth,manage,asyncHandler(async(req,res)=>{
+  const patch={};
+  for(const key of ['name','community']){
+    if(key in req.body){
+      if(typeof req.body[key]!=='string' || req.body[key].length>200)return res.status(400).json({message:'Information invalide.'});
+      patch[key]=req.body[key].trim();
+    }
+  }
+  if('language' in req.body){
+    if(!SUPPORTED_LANGS.includes(req.body.language))return res.status(400).json({message:'Langue invalide.'});
+    patch.language=req.body.language;
+  }
+  if('status' in req.body){
+    if(req.body.status!=='unsubscribed')return res.status(400).json({message:'Une nouvelle confirmation est requise.'});
+    patch.status='unsubscribed';
+  }
+  const subscriber=await Subscriber.findByIdAndUpdate(req.params.id,patch,{returnDocument:'after',runValidators:true}).lean();
+  if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
+  res.json(subscriber);
+}));
+router.post('/:id/notes',auth,manage,asyncHandler(async(req,res)=>{
+  const text=typeof req.body.text==='string'?req.body.text.trim():'';
+  if(!text || text.length>2000)return res.status(400).json({message:'Note invalide.'});
+  const subscriber=await Subscriber.findByIdAndUpdate(req.params.id,{$push:{notes:{text,author:req.user._id}}},
+    {returnDocument:'after'}).lean();
+  if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
+  res.json({ok:true});
+}));
+router.get('/:id/notes',auth,manage,privateCache,asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Identifiant invalide.'});
+  const {page,limit,skip}=getPagination(req);
+  const [result]=await Subscriber.aggregate([
+    {$match:{_id:new mongoose.Types.ObjectId(req.params.id)}},
+    {$project:{notes:{$slice:[{$reverseArray:{$ifNull:['$notes',[]]}},skip,limit]},
+      total:{$size:{$ifNull:['$notes',[]]}}}}
+  ]);
+  if(!result)return res.status(404).json({message:'Abonné introuvable.'});
+  res.json({data:result.notes,pagination:{page,limit,total:result.total,pages:Math.ceil(result.total/limit)||1}});
 }));
 router.post('/broadcast',auth,manage,asyncHandler(async(req,res)=>{
   const {subject,text,subscriberIds}=req.body;

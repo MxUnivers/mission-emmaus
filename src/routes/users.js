@@ -1,5 +1,7 @@
 import { privateCache } from '../middleware/privateCache.js';
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import { announce } from '../services/live.js';
 import { User } from '../models/User.js';
 import { auth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
@@ -21,6 +23,7 @@ router.patch('/:id/password',asyncHandler(async(req,res)=>{
   if(!u) return res.status(404).json({message:'Compte introuvable.'});
   if(u.role==='superadmin' && req.user.role!=='superadmin') return res.status(403).json({message:'Accès refusé.'});
   u.password=password;u.tokenVersion=(u.tokenVersion || 0)+1;await u.save();
+  announce('account',u._id);
   res.json({message:'Mot de passe modifié.'});
 }));
 router.post('/:id/notes',asyncHandler(async(req,res)=>{
@@ -29,6 +32,20 @@ router.post('/:id/notes',asyncHandler(async(req,res)=>{
   const u=await User.findByIdAndUpdate(req.params.id,{$push:{notes:{text,author:req.user._id}}},{new:true});
   if(!u) return res.status(404).json({message:'Compte introuvable.'});
   res.json({...u.toSafeJSON(),notes:u.notes});
+}));
+
+router.get('/:id/notes',asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({message:'Identifiant invalide.'});
+  const {page,limit,skip}=getPagination(req);
+  const [result]=await User.aggregate([
+    {$match:{_id:new mongoose.Types.ObjectId(req.params.id)}},
+    {$project:{
+      notes:{$slice:[{$reverseArray:{$ifNull:['$notes',[]]}},skip,limit]},
+      total:{$size:{$ifNull:['$notes',[]]}}
+    }}
+  ]);
+  if(!result) return res.status(404).json({message:'Compte introuvable.'});
+  res.json({data:result.notes,pagination:{page,limit,total:result.total,pages:Math.ceil(result.total/limit)||1}});
 }));
 // GET /api/users — admin uniquement
 router.get(
@@ -50,7 +67,7 @@ router.get(
       User.countDocuments(filter),
     ]);
     res.json({
-      data: items.map((u) => ({...u.toSafeJSON(),notes:u.notes})),
+      data: items.map((u) => u.toSafeJSON()),
       pagination: { total, page, limit, pages: Math.ceil(total / limit) || 1 },
     });
   })
@@ -69,7 +86,7 @@ router.get(
 router.patch(
   '/:id',
   asyncHandler(async (req, res) => {
-    const { role, isActive, name, firstName, lastName, phone, country, dialCode, emailNotifications } = req.body;
+    const { role, isActive, name, firstName, lastName, phone, country, dialCode, emailNotifications, notificationsEnabled } = req.body;
     const patch = {};
     const target=await User.findById(req.params.id);
   if (!target) return res.status(404).json({message:'Introuvable'});
@@ -83,6 +100,10 @@ router.patch(
     }
     if (typeof isActive === 'boolean') patch.isActive = isActive;
     if(isActive===false && target.isActive) patch.tokenVersion=(target.tokenVersion || 0)+1;
+  if(typeof notificationsEnabled==='boolean'){
+    patch.notificationsEnabled=notificationsEnabled;
+    if(notificationsEnabled!==target.notificationsEnabled)patch.notificationReadAt=new Date();
+  }
     if (typeof name === 'string') patch.name = name;
     for (const field of ['firstName', 'lastName', 'phone', 'country', 'dialCode']) {
       if (typeof req.body[field] === 'string') patch[field] = req.body[field];
@@ -90,6 +111,7 @@ router.patch(
     if (typeof emailNotifications === 'boolean') patch.emailNotifications = emailNotifications;
     const u = await User.findByIdAndUpdate(req.params.id, patch, { new: true, runValidators:true });
     if (!u) return res.status(404).json({ message: 'Introuvable' });
+    if(isActive===false || typeof notificationsEnabled==='boolean')announce('account',u._id);
     res.json({...u.toSafeJSON(),notes:u.notes});
   })
 );
@@ -103,6 +125,7 @@ router.delete(
     if (req.user.role !== 'superadmin') return res.status(403).json({ message: 'Réservé au superadministrateur' });
     const u = await User.findByIdAndDelete(req.params.id);
     if (!u) return res.status(404).json({ message: 'Introuvable' });
+    announce('account',u._id);
     res.json({ message: 'Supprimé' });
   })
 );

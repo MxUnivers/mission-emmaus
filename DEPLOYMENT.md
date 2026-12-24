@@ -21,7 +21,11 @@ npm start
 
 Le seed complet utilise les fichiers de démonstration du dossier voisin `mission-emmaus-web`. Conserver les deux projets côte à côte lors de son exécution. Ne pas utiliser le seed destructif en production.
 
-L’API expose `/api/health` pour la santé du processus et `/api/ready` pour les collections et Redis. En production, Redis doit être configuré et connecté pour que l’API soit prête. Si le quota MongoDB empêche la création des collections, corriger la capacité du cluster avant le déploiement complet. Le mode facultatif `ALLOW_PARTIAL_DATABASE=true` permet de démarrer avec les collections existantes, suspend l’envoi des e-mails et laisse `/api/ready` en erreur 503. Les fonctionnalités qui nécessitent les collections absentes restent indisponibles.
+Pour ajouter uniquement les bannières absentes à une collection `pagecontents` existante, lancer `npm run seed:banners`. Les bannières déjà présentes sont conservées.
+
+Pour lister les bases et collections visibles avec `MONGO_URI`, lancer `npm run db:inventory`. Cette commande lit uniquement les noms et n’affiche aucun document ni identifiant de connexion.
+
+L’API expose `/api/health` pour la santé du processus et `/api/ready` pour les collections et Redis. En production, Redis doit être configuré et connecté, avec les paramètres SMTP et ImageKit renseignés. Cet état vérifie la configuration de ces deux services, sans effectuer d’envoi ni de téléversement. Si le quota MongoDB empêche la création des collections, corriger la capacité du cluster avant le déploiement complet. Le mode facultatif `ALLOW_PARTIAL_DATABASE=true` permet de démarrer avec les collections existantes, suspend l’envoi des e-mails et laisse `/api/ready` en erreur 503. Les fonctionnalités qui nécessitent les collections absentes restent indisponibles.
 
 Le conteneur se construit avec `docker build -t mission-emmaus-api .` depuis ce dossier. Fournir les variables à l’exécution. Pour les notifications en direct, autoriser les flux HTTP longs vers `/api/notifications/stream` et désactiver la mise en tampon de ce chemin sur le proxy.
 

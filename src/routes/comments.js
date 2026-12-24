@@ -14,13 +14,16 @@ const check = (req, res, next) => {
 };
 
 router.get('/', asyncHandler(async (req, res) => {
+  if(!['video','gallery'].includes(req.query.resourceType) || typeof req.query.resourceId!=='string')
+    return res.status(400).json({message:'Ressource invalide.'});
   const filter = { resourceType: req.query.resourceType, resourceId: req.query.resourceId, status: 'approved' };
-  const data = await ContentComment.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+  const data = await ContentComment.find(filter).select('-authorEmail').sort({ createdAt: -1 }).limit(100).lean();
   res.json({ data });
 }));
 
 router.post('/', [body('resourceType').isIn(['video', 'gallery']), body('resourceId').isMongoId(), body('authorName').trim().notEmpty(), body('body').trim().isLength({ min: 1, max: 1000 }), check], asyncHandler(async (req, res) => {
-  const item = await ContentComment.create(req.body);
+  const {resourceType,resourceId,authorName,authorEmail,body:content}=req.body;
+  const item = await ContentComment.create({resourceType,resourceId,authorName,authorEmail,body:content,status:'pending'});
   res.status(201).json({ message: 'Commentaire envoyé pour modération', id: item._id });
 }));
 

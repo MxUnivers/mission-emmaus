@@ -1,5 +1,6 @@
 import { enqueue } from '../services/mail.js';
 import { privateCache } from '../middleware/privateCache.js';
+import { announce } from '../services/live.js';
 import { Router } from 'express';
 import { User } from '../models/User.js';
 import { auth, requireRole } from '../middleware/auth.js';
@@ -40,6 +41,7 @@ router.patch('/:id/status', asyncHandler(async (req, res) => {
   target.isActive=req.body.isActive;
   if(!target.isActive)target.tokenVersion=(target.tokenVersion || 0)+1;
   await target.save();
+  if(!target.isActive)announce('account',target._id);
   const item=target;
   if (!item) return res.status(404).json({ message: 'Membre introuvable' });
   res.json(item.toSafeJSON());

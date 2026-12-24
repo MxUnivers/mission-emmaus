@@ -26,7 +26,7 @@ export async function enqueue({key=randomUUID(),...job}) {
   await MailJob.updateOne({key},{$setOnInsert:{key,...job}},{upsert:true});
 }
 export async function notifyContact(message) {
-  const admins=await User.find({role:{$in:['superadmin','admin','support','editor']},isActive:true,emailNotifications:{$ne:false}}).select('email').lean();
+  const admins=await User.find({role:{$in:['superadmin','admin','support','editor']},isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}}).select('email').lean();
   await Promise.all(admins.map(a=>enqueue({key:'contact:'+message._id+':'+a._id,to:a.email,kind:'contact',subject:'Nouveau message — '+message.subject,text:message.name+' ('+message.email+')\n'+message.message})));
 }
 export async function notifyPublication(type,doc) {
@@ -76,13 +76,16 @@ export async function processMail() {
       const job=await MailJob.findOneAndUpdate({$or:[{status:'pending',nextAt:{$lte:now}},{status:'sending',leaseUntil:{$lte:now}}]},{$set:{status:'sending',leaseUntil:new Date(Date.now()+120000)},$inc:{attempts:1}},{new:true,sort:{createdAt:1}});
       if(!job) break;
       try {
-        if(job.kind==='newsletter' && !await NewsletterSubscriber.exists({_id:job.subscriber,status:'active'})) {
-          job.status='cancelled'; await job.save(); continue;
+        if(job.kind==='newsletter'){
+          const subscriber=await NewsletterSubscriber.findOne({_id:job.subscriber,status:'active'}).select('user').lean();
+          if(!subscriber || (subscriber.user && !await User.exists({_id:subscriber.user,isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}}))){
+            job.status='cancelled';await job.save();continue;
+          }
         }
-        if(job.kind==='member' && !await User.exists({_id:job.user,isActive:true,emailNotifications:{$ne:false}})) {
+        if(job.kind==='member' && !await User.exists({_id:job.user,isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}})) {
           job.status='cancelled';await job.save();continue;
         }
-        if(job.kind==='contact' && !await User.exists({email:job.to,isActive:true,emailNotifications:{$ne:false}})) {
+        if(job.kind==='contact' && !await User.exists({email:job.to,role:{$in:['superadmin','admin','support','editor']},isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}})) {
           job.status='cancelled'; await job.save(); continue;
         }
         await transport.sendMail({from:process.env.MAIL_FROM,to:job.to,subject:job.subject,text:job.text});

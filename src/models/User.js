@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     notificationReadAt: { type: Date, default: null },
     tokenVersion: { type: Number, default: 0 },
     emailNotifications: { type: Boolean, default: true },
+    notificationsEnabled: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

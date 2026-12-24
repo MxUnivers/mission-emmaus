@@ -65,7 +65,7 @@ export function createApp() {
       };
       return next();
     }
-    const publicPaths=['/api/pages','/api/settings','/api/events','/api/programs','/api/communities','/api/videos','/api/gallery/folders'];
+    const publicPaths=['/api/pages','/api/settings','/api/translations','/api/events','/api/programs','/api/communities','/api/videos','/api/gallery/folders'];
     if(req.method!=='GET'||req.headers.authorization||!publicPaths.includes(req.path)) return next();
     cached(req.originalUrl+':'+req.lang,()=>new Promise(resolve=>{
       res.json=(body)=>{resolve({body,status:res.statusCode});return res;};
@@ -76,7 +76,11 @@ export function createApp() {
   app.get('/api/ready', (_req,res)=>{
     const databaseReady=Array.isArray(app.locals.missingCollections) && app.locals.missingCollections.length===0;
     const cacheReady=process.env.REDIS_URL ? redisReady() : process.env.NODE_ENV!=='production';
-    const ready=databaseReady && cacheReady;
+    const servicesConfigured=process.env.NODE_ENV!=='production' || Boolean(
+      process.env.IMAGEKIT_PUBLIC_KEY && process.env.IMAGEKIT_PRIVATE_KEY && process.env.IMAGEKIT_URL_ENDPOINT &&
+      process.env.SMTP_HOST && process.env.MAIL_FROM && (!process.env.SMTP_USER || process.env.SMTP_PASSWORD)
+    );
+    const ready=databaseReady && cacheReady && servicesConfigured;
     res.status(ready?200:503).json({ready});
   });
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));

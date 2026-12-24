@@ -11,6 +11,7 @@ import { resolveDoc } from '../models/helpers/i18n.js';
 const router=Router();
 router.use(auth);
 router.get('/',asyncHandler(async(req,res)=>{
+  if(req.user.notificationsEnabled===false)return res.json({data:[],unread:0});
   const since=req.user.notificationReadAt || req.user.createdAt || new Date();
   const recent={$or:[{publishedAt:{$gt:since}},{publishedAt:null,createdAt:{$gt:since}}]};
   const visible={isPublished:true,isDeleted:{$ne:true},...recent};
@@ -37,7 +38,13 @@ router.post('/read',asyncHandler(async(req,res)=>{
 router.get('/stream',(req,res)=>{
   res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
   res.flushHeaders();res.write(': connected\n\n');
-  const send=data=>res.write('data: '+JSON.stringify(data)+'\n\n');
+  const send=data=>{
+    if(data.type==='account'){
+      if(String(data.id)===String(req.user._id))res.end();
+      return;
+    }
+    if(req.user.notificationsEnabled!==false)res.write('data: '+JSON.stringify(data)+'\n\n');
+  };
   liveEvents.on('publication',send);
   const heartbeat=setInterval(()=>res.write(': heartbeat\n\n'),20000);
   const lifetime=setTimeout(()=>res.end(),300000);
