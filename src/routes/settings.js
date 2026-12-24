@@ -19,7 +19,8 @@ router.get(
 );
 async function readSettings(req,res) {
     let doc = await SiteSettings.findOne().lean();
-    if (!doc) doc = await SiteSettings.create({});
+    // Une lecture publique ne crée pas de document et ne révèle jamais l’adresse interne.
+    if (!doc) doc = new SiteSettings().toObject();
     // L'adresse e-mail est réservée au traitement interne et ne doit jamais être publiée.
     if (req.lang !== 'raw') delete doc.email;
     sendLocalized(res, doc, req);
@@ -51,19 +52,23 @@ router.put(
       return res.status(400).json({ message: 'Un numéro de téléphone est invalide' });
     }
     let doc = await SiteSettings.findOne();
-    if (!doc) {
-      doc = await SiteSettings.create(body);
-    } else {
-      // Fusion profonde simple pour les sous-objets (colors, social, pastor...)
-      for (const [k, v] of Object.entries(body)) {
-        if (v && typeof v === 'object' && !Array.isArray(v) && doc.schema.path(k) && doc.get(k)) {
-          doc.set(k, { ...doc.get(k).toObject?.(), ...v });
-        } else {
-          doc.set(k, v);
+    if (!doc) doc = new SiteSettings();
+    const allowed = new Set(['siteName','tagline','logo','logoAlt','newsletterImage','colors','phone','phones',
+      'email','addresses','whatsappNumbers','whatsapp','address','social','serviceTimes','footerText',
+      'copyright','slogan','pastor','vision','mission']);
+    function setFields(value, prefix) {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [key, child] of Object.entries(value)) {
+          if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(key)) continue;
+          const path = prefix + '.' + key;
+          if (doc.schema.pathType(path) !== 'adhocOrUndefined') setFields(child, path);
         }
+      } else {
+        doc.set(prefix, value);
       }
-      await doc.save();
     }
+    for (const [key, value] of Object.entries(body)) if (allowed.has(key)) setFields(value, key);
+    await doc.save();
     sendLocalized(res, doc, req);
   })
 );

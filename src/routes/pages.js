@@ -8,7 +8,7 @@ import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils
 const router = Router();
 const TRANS = ['title', 'subtitle', 'content', 'content2', 'content3', 'ctaLabel', 'ctaLabel2'];
 
-// GET /api/pages?page=about — PUBLIC, ?lang=fr résout les traductions
+// GET /api/pages?page=1&pageSlug=about — pagination et filtre de page
 router.get(
   '/',
   optionalAuth,
@@ -18,10 +18,11 @@ router.get(
     if(req.lang==='raw' && !isManagementRole(req.user?.role)) return res.status(403).json({message:'Accès refusé.'});
     const filter = {};
     if(!isManagementRole(req.user?.role)) filter.isPublished=true;
-    if (req.query.pageSlug) filter.page = req.query.pageSlug;
-    if (req.query.page) filter.page = req.query.page; // alias
-    if (req.query.key) filter.key = req.query.key;
-    if (req.query.section) filter.section = req.query.section;
+    if (typeof req.query.pageSlug === 'string' && req.query.pageSlug) filter.page = req.query.pageSlug;
+    // Compatibilité avec les anciens appels ?page=about. Les nombres désignent la pagination.
+    if (!req.query.pageSlug && typeof req.query.page === 'string' && !/^\d+$/.test(req.query.page)) filter.page = req.query.page;
+    if (typeof req.query.key === 'string' && req.query.key) filter.key = req.query.key;
+    if (typeof req.query.section === 'string' && req.query.section) filter.section = req.query.section;
     if (req.query.published === 'true') filter.isPublished = true;
     const [items, total] = await Promise.all([
       PageContent.find(filter).sort({ order: 1, createdAt: 1 }).skip(skip).limit(limit).lean(),
@@ -68,7 +69,11 @@ router.put(
   auth,
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
-    const doc = await PageContent.findOneAndUpdate({ key: req.params.key }, norm(req.body), {
+    const body = norm(req.body);
+    delete body._id;
+    delete body.__v;
+    body.key = req.params.key;
+    const doc = await PageContent.findOneAndUpdate({ key: req.params.key }, body, {
       new: true,
       upsert: true,
       runValidators: true,

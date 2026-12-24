@@ -63,6 +63,9 @@ router.post(
     if (!['superadmin', 'admin', 'support', 'editor', 'visitor'].includes(role)) {
       return res.status(400).json({ message: 'Rôle invalide' });
     }
+    if (String(userId) === String(req.user._id) && role !== req.user.role) {
+      return res.status(400).json({ message: 'Impossible de modifier votre propre rôle.' });
+    }
     const user = await User.findByIdAndUpdate(userId, { role }, { new: true });
     if (!user) return res.status(404).json({ message: 'Utilisateur introuvable' });
     res.json(user.toSafeJSON());
