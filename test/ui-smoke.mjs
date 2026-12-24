@@ -53,16 +53,23 @@ try {
   const url='http://127.0.0.1:'+web.httpServer.address().port;
   browser=await chromium.launch({executablePath:chromePath,headless:true,args:['--disable-background-networking']});
   const context=await browser.newContext({viewport:{width:390,height:844}});
-  let videoFixture,videoUploads=0;
+  let videoFixture,videoUploads=0,imageUploads=0;
+  const imageFixture=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==','base64');
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='upload.imagekit.io' && u.pathname==='/api/v1/files/upload'){
+      if(route.request().postDataBuffer()?.toString('latin1').includes('filename="program.jpg"')){
+        imageUploads++;
+        return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({url:url+'/test-program.jpg'})});
+      }
       videoUploads++;
       return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},
         body:JSON.stringify({url:url+'/test-video.webm'})});
     }
     if(u.hostname==='127.0.0.1' && u.pathname==='/test-video.webm' && videoFixture)
       return route.fulfill({status:200,contentType:'video/webm',body:videoFixture});
+    if(u.hostname==='127.0.0.1' && u.pathname==='/test-program.jpg')
+      return route.fulfill({status:200,contentType:'image/jpeg',body:imageFixture});
     return ['127.0.0.1','localhost'].includes(u.hostname) || ['data:','blob:'].includes(u.protocol)
       ?route.continue():route.abort();
   });
@@ -76,6 +83,28 @@ try {
   await page.locator('button[type=submit]').click();
   await page.waitForURL('**/admin',{waitUntil:'commit',timeout:15000});
   await streamConnected;
+  await page.goto(url+'/admin/programs');
+  await page.getByRole('button',{name:'+ Ajouter un programme'}).click();
+  const programDialog=page.getByRole('dialog',{name:'Programme'});
+  await programDialog.getByLabel('Titre (fr)').fill('Programme illustré');
+  await programDialog.getByRole('button',{name:'EN',exact:true}).click();
+  await programDialog.getByLabel('Titre (en)').fill('Illustrated program');
+  await programDialog.getByRole('button',{name:'FR',exact:true}).click();
+  await programDialog.locator('input[type=file]').setInputFiles({name:'program.jpg',mimeType:'image/jpeg',buffer:imageFixture});
+  await page.waitForFunction(expected=>Array.from(document.querySelectorAll('input[type=url]')).some(i=>i.value===expected),url+'/test-program.jpg');
+  await programDialog.getByLabel('Crédit de l’image').fill('Auteur · CC0 1.0');
+  await programDialog.getByLabel('Lien de la source').fill('https://commons.wikimedia.org/wiki/File:Example.jpg');
+  await programDialog.getByLabel('Publié',{exact:true}).check();
+  await programDialog.getByRole('button',{name:'Enregistrer'}).click();
+  await programDialog.waitFor({state:'hidden'});
+  assert.equal(imageUploads,1);
+  const programsPreview=await context.newPage();
+  await programsPreview.goto(url+'/programs');
+  await programsPreview.getByRole('heading',{name:'Programme illustré'}).first().waitFor();
+  assert.equal(await programsPreview.getByRole('img',{name:'Programme illustré'}).count(),1);
+  await programsPreview.getByRole('link',{name:/Illustration · Auteur/}).waitFor();
+  await programsPreview.close();
+  await page.goto(url+'/admin');
   const contactPage=await context.newPage();
   await contactPage.goto(url+'/contact');
   await contactPage.locator('[name=name]').fill('Contact de test');

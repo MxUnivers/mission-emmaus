@@ -67,6 +67,14 @@ function Programs() {
                   key={program.id}
                   className="group bg-white rounded-xl border border-gray-100 p-6 md:p-8 hover:shadow-lg transition-all hover:border-amber-200"
                 >
+                  {/^https?:\/\//i.test(program.image || '') && <div className="mb-5">
+                    <img src={program.image} alt={program.title} loading="lazy" className="w-full aspect-[16/9] object-cover rounded-lg" />
+                    {program.imageCredit && <p className="mt-1 text-xs text-gray-500">
+                      {/^https:\/\//i.test(program.imageSource || '')
+                        ? <a href={program.imageSource} target="_blank" rel="noreferrer" className="underline">Illustration · {program.imageCredit}</a>
+                        : <>Illustration · {program.imageCredit}</>}
+                    </p>}
+                  </div>}
                   <div className="w-14 h-14 rounded-full bg-amber-50 flex items-center justify-center mb-5 group-hover:bg-amber-100 transition-colors">
                     <i className={`${getCategoryIcon(program.category)} text-amber-600 text-2xl`}></i>
                   </div>

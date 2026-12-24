@@ -25,6 +25,7 @@ import AdminLayout from "../components/AdminLayout.jsx";
 import AdminDashboard from "../pages/admin/dashboard/page.jsx";
 import AdminMessages from "../pages/admin/messages/page.jsx";
 import AdminGallery from "../pages/admin/gallery/page.jsx";
+import AdminPrograms from "../pages/admin/programs/page.jsx";
 import AdminSettings from "../pages/admin/settings/page.jsx";
 import AdminUsers from "../pages/admin/users/page.jsx";
 import SetupAdmin from "../pages/setup-admin/page.jsx";
@@ -99,7 +100,7 @@ const routes: RouteObject[] = [
       { path: "", element: <AdminDashboard /> },
       { path: "messages", element: <AdminMessages /> },
       { path: "events", element: <AdminCollection resource="events" /> },
-      { path: "programs", element: <AdminCollection resource="programs" /> },
+      { path: "programs", element: <AdminPrograms /> },
       { path: "communities", element: <AdminCollection resource="communities" /> },
       { path: "gallery", element: <AdminGallery /> },
       { path: "videos", element: <AdminCollection resource="videos" /> },
