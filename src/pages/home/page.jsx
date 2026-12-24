@@ -1,7 +1,8 @@
+import PageExtras from '../../components/PageExtras';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { useSupabaseData } from '../../hooks/useSupabaseData.jsx';
+import { useApiData } from '../../hooks/useApiData.jsx';
 import useActiveSection from '../../hooks/useActiveSection.jsx';
 import {
   mapEvent,
@@ -22,22 +23,22 @@ import {
 import { mockTestimonials } from '../../mocks/testimonials.js';
 
 function Home() {
-  const { t, locale } = useTranslation();
+  const { t, locale, blocks } = useTranslation();
   const navigate = useNavigate();
 
-  const { data: dbEvents } = useSupabaseData('events', { orderBy: 'date', ascending: true, limit: 3 });
-  const { data: dbPrograms } = useSupabaseData('programs', { orderBy: 'day', ascending: true, limit: 5 });
-  const { data: dbVideos } = useSupabaseData('videos', { orderBy: 'created_at', ascending: false, limit: 3 });
-  const { data: dbGallery } = useSupabaseData('gallery_folders', { orderBy: 'name', ascending: true, limit: 5 });
-  const { data: dbCommunities } = useSupabaseData('communities', { orderBy: 'name', ascending: true, limit: 4 });
-  const { data: dbTestimonials } = useSupabaseData('testimonials', { orderBy: 'sort_order', ascending: true });
+  const { data: dbEvents } = useApiData('events', { orderBy: 'date', ascending: true, limit: 3 });
+  const { data: dbPrograms } = useApiData('programs', { orderBy: 'day', ascending: true, limit: 5 });
+  const { data: dbVideos } = useApiData('videos', { orderBy: 'created_at', ascending: false, limit: 3 });
+  const { data: dbGallery } = useApiData('gallery_folders', { orderBy: 'name', ascending: true, limit: 5 });
+  const { data: dbCommunities } = useApiData('communities', { orderBy: 'name', ascending: true, limit: 4 });
+  const { data: dbTestimonials } = useApiData('testimonials', { orderBy: 'sort_order', ascending: true });
 
-  const events = dbEvents.length > 0 ? dbEvents.map(mapEvent) : mockEvents;
-  const programs = dbPrograms.length > 0 ? dbPrograms.map(mapProgram) : mockPrograms;
-  const videos = dbVideos.length > 0 ? dbVideos.map(mapVideo) : mockVideos;
-  const galleryFolders = dbGallery.length > 0 ? dbGallery.map(mapGalleryFolder) : mockGalleryFolders;
-  const communities = dbCommunities.length > 0 ? dbCommunities.map(mapCommunity) : mockCommunities;
-  const testimonialsRaw = dbTestimonials.length > 0 ? dbTestimonials.map(mapTestimonial) : mockTestimonials;
+  const events = dbEvents.map(mapEvent);
+  const programs = dbPrograms.map(mapProgram);
+  const videos = dbVideos.map(mapVideo);
+  const galleryFolders = dbGallery.map(mapGalleryFolder);
+  const communities = dbCommunities.map(mapCommunity);
+  const testimonialsRaw = dbTestimonials.map(mapTestimonial);
   const testimonials = testimonialsRaw.filter(t => t.is_active !== false);
 
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
@@ -95,7 +96,7 @@ function Home() {
       {/* Hero Section */}
       <section className="relative h-[420px] md:h-[600px] lg:h-[700px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://images.unsplash.com/photo-1504052434569-70ad5836ab65?w=1920&h=1080&fit=crop"
+          src={blocks['home.hero']?.image || "https://images.unsplash.com/photo-1504052434569-70ad5836ab65?w=1920&h=1080&fit=crop"}
           alt="Hero background"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -120,13 +121,13 @@ function Home() {
           </div>
           <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
             <button
-              onClick={() => handleNav('/contact')}
+              onClick={() => handleNav(blocks['home.hero']?.ctaLink || '/contact')}
               className="px-6 md:px-8 py-3 md:py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
             >
               {t('hero.ctaPrimary')}
             </button>
             <button
-              onClick={() => handleNav('/about')}
+              onClick={() => handleNav(blocks['home.hero']?.ctaLink2 || '/about')}
               className="px-6 md:px-8 py-3 md:py-4 bg-white/20 hover:bg-white/30 text-white rounded-full font-medium transition-all backdrop-blur-sm border border-white/30 whitespace-nowrap"
             >
               {t('hero.ctaSecondary')}
@@ -583,6 +584,7 @@ function Home() {
           </div>
         </div>
       </section>
+      <PageExtras page="home" />
     </div>
   );
 }

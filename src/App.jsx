@@ -1,3 +1,5 @@
+import SiteSettingsLoader from './components/SiteSettingsLoader';
+import NewsletterPopup from './components/NewsletterPopup';
 import { BrowserRouter } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { AppRoutes } from "./router";
@@ -27,6 +29,7 @@ function AppShell() {
         <AppRoutes />
       </main>
       <Footer />
+      <NewsletterPopup />
     </div>
   );
 }
@@ -34,12 +37,12 @@ function AppShell() {
 function App() {
   return (
     <TranslationProvider>
-      <AuthProvider>
+      <SiteSettingsLoader><AuthProvider>
         <BrowserRouter basename={__BASE_PATH__}>
           <ScrollHandler />
           <AppShell />
         </BrowserRouter>
-      </AuthProvider>
+      </AuthProvider></SiteSettingsLoader>
     </TranslationProvider>
   );
 }

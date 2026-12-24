@@ -1,14 +1,18 @@
+import { useState } from 'react';
+import Pagination from '../../components/Pagination';
+import PageExtras from '../../components/PageExtras';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { useSupabaseData } from '../../hooks/useSupabaseData.jsx';
+import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapGalleryFolder } from '../../lib/mapDbData';
 import { mockGalleryFolders } from '../../mocks/data.js';
 
 function Gallery() {
-  const { t } = useTranslation();
+  const [page,setPage]=useState(1);
+  const { t, blocks } = useTranslation();
   const navigate = useNavigate();
-  const { data: dbFolders } = useSupabaseData('gallery_folders', { orderBy: 'name', ascending: true });
-  const folders = dbFolders.length > 0 ? dbFolders.map(mapGalleryFolder) : mockGalleryFolders;
+  const { data: dbFolders, total, loading } = useApiData('gallery_folders', { orderBy: 'name', ascending: true , page, limit:12});
+  const folders = dbFolders.map(mapGalleryFolder);
 
   const handleNav = (path) => {
     navigate(path);
@@ -20,7 +24,7 @@ function Gallery() {
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Beautiful%20church%20photo%20gallery%20wall%2C%20warm%20gallery%20lighting%2C%20framed%20photos%20of%20Christian%20events%2C%20modern%20exhibition%20space%2C%20amber%20and%20gold%20tones%2C%20professional%20interior%20photography%2C%20elegant%20gallery%20atmosphere&width=1400&height=500&seq=gallery-hero-1&orientation=landscape"
+          src={blocks['gallery.hero']?.image || "https://readdy.ai/api/search-image?query=Beautiful%20church%20photo%20gallery%20wall%2C%20warm%20gallery%20lighting%2C%20framed%20photos%20of%20Christian%20events%2C%20modern%20exhibition%20space%2C%20amber%20and%20gold%20tones%2C%20professional%20interior%20photography%2C%20elegant%20gallery%20atmosphere&width=1400&height=500&seq=gallery-hero-1&orientation=landscape"}
           alt="Galerie"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -30,10 +34,10 @@ function Gallery() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('sections.gallery')}
+            {blocks['gallery.hero']?.title || t('sections.gallery')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('gallery.subtitle')}
+            {blocks['gallery.hero']?.subtitle || t('gallery.subtitle')}
           </p>
         </div>
       </section>
@@ -78,6 +82,8 @@ function Gallery() {
           </div>
         </div>
       </section>
+      <Pagination page={page} setPage={setPage} total={total} loading={loading}/>
+      <PageExtras page="gallery" />
     </div>
   );
 }

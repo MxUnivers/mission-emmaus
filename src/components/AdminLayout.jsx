@@ -1,3 +1,4 @@
+import { Sidebar } from 'react-pro-sidebar';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -5,13 +6,14 @@ import { useTranslation } from '../hooks/useTranslation';
 import { siteSettings } from '../config/settings';
 
 export default function AdminLayout() {
-  const { user, logout, role, isAdmin } = useAuth();
+  const { user, logout, role, isAdmin, loading } = useAuth();
   const { t, lang, changeLang } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
+  if(loading) return <p className="p-6">Chargement…</p>;
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: siteSettings.colors.backgroundWarm }}>
@@ -75,6 +77,9 @@ export default function AdminLayout() {
     { path: '/admin/testimonials', icon: 'ri-chat-quote-line', label: t('admin.testimonials') },
     { path: '/admin/users', icon: 'ri-shield-user-line', label: 'Administrateurs' },
     { path: '/admin/members', icon: 'ri-user-follow-line', label: 'Membres' },
+    { path: '/admin/requests', icon: 'ri-calendar-check-line', label: 'Demandes et rendez-vous' },
+    { path: '/admin/newsletter', icon: 'ri-mail-line', label: 'Newsletter' },
+    { path: '/admin/pages', icon: 'ri-pages-line', label: 'Contenus des pages' },
     { path: '/admin/settings', icon: 'ri-settings-3-line', label: t('admin.settings') },
   ];
 
@@ -95,21 +100,11 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen flex">
-      {/* Sidebar mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 transform transition-transform duration-200 lg:transform-none ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-        style={{ backgroundColor: '#1A1A2E' }}
-      >
+      <div className="lg:sticky lg:top-0 lg:h-dvh lg:flex-shrink-0">
+      <Sidebar width="256px" breakPoint="lg" customBreakPoint="1024px"
+        toggled={sidebarOpen} onBackdropClick={()=>setSidebarOpen(false)}
+        backgroundColor="#1A1A2E" rootStyles={{height:'100dvh',zIndex:50,border:0}}>
+      <div className="flex flex-col h-full">
         <div className="flex items-center justify-between p-4 border-b border-white/10">
           <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Playfair Display, serif' }}>
             Admin
@@ -122,8 +117,12 @@ export default function AdminLayout() {
           </button>
         </div>
 
-        <nav className="p-3 space-y-1">
-          {menuItems.map((item) => {
+        <nav className="p-3 space-y-1 overflow-y-auto flex-1">
+          {menuItems.filter(item=>{
+            if(['admin','superadmin'].includes(role)) return true;
+            if(role==='support') return ['/admin','/admin/messages','/admin/requests','/admin/newsletter'].includes(item.path);
+            return !['/admin/users','/admin/members','/admin/requests','/admin/newsletter'].includes(item.path);
+          }).map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <Link
@@ -145,7 +144,7 @@ export default function AdminLayout() {
           })}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-white/10">
+        <div className="p-4 border-t border-white/10">
           {/* Language selector */}
           <div className="relative mb-3">
             <button
@@ -198,7 +197,9 @@ export default function AdminLayout() {
             {t('nav.logout')}
           </button>
         </div>
-      </aside>
+      </div>
+      </Sidebar>
+      </div>
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">

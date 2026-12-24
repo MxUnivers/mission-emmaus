@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
@@ -17,7 +17,7 @@ export default function AdminEvents() {
   const fetchItems = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('events').select('*').order('date', { ascending: true });
+      const { data, error } = await dataClient.from('events').select('*').order('date', { ascending: true });
       if (error) throw error;
       setItems(data || []);
     } catch (e) {
@@ -48,11 +48,11 @@ export default function AdminEvents() {
       const payload = { ...form };
       delete payload.id;
       if (form.id) {
-        const { error } = await supabase.from('events').update(payload).eq('id', form.id);
+        const { error } = await dataClient.from('events').update(payload).eq('id', form.id);
         if (error) throw error;
         showToast('success', t('common.edit') + ' .');
       } else {
-        const { error } = await supabase.from('events').insert(payload);
+        const { error } = await dataClient.from('events').insert(payload);
         if (error) throw error;
         showToast('success', t('common.add') + ' .');
       }
@@ -68,7 +68,7 @@ export default function AdminEvents() {
   const handleDelete = async (id) => {
     if (!confirm(t('common.delete') + ' ?')) return;
     try {
-      const { error } = await supabase.from('events').delete().eq('id', id);
+      const { error } = await dataClient.from('events').delete().eq('id', id);
       if (error) throw error;
       showToast('success', t('common.delete') + ' .');
       fetchItems();

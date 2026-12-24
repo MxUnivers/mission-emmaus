@@ -1,7 +1,9 @@
+import ReactPlayer from '../../../components/VideoPlayer';
+import EventGalleries from '../../../components/EventGalleries';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../../../hooks/useTranslation.jsx';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { mapEvent } from '../../../lib/mapDbData';
 import { mockEvents } from '../../../mocks/data.js';
 
@@ -16,17 +18,15 @@ function EventDetail() {
   useEffect(() => {
     const fetchEvent = async () => {
       try {
-        const { data, error } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
+        const { data, error } = await dataClient.from('events').select('*').eq('id', id).maybeSingle();
         if (error) throw error;
         if (data) {
           setEvent(mapEvent(data));
         } else {
-          const mockEvent = mockEvents.find((e) => e.id === id);
-          setEvent(mockEvent || null);
+          setEvent(null);
         }
       } catch (e) {
-        const mockEvent = mockEvents.find((e) => e.id === id);
-        setEvent(mockEvent || null);
+        setEvent(null);
       } finally {
         setLoading(false);
       }
@@ -126,6 +126,8 @@ function EventDetail() {
                   {event.description}
                 </p>
 
+                {event.videoUrl && <div className="aspect-video mb-8 bg-black rounded overflow-hidden"><ReactPlayer src={event.videoUrl} controls width="100%" height="100%"/></div>}
+
                 {/* Program */}
                 {programSteps.length > 0 && (
                   <div className="mb-8">
@@ -200,6 +202,7 @@ function EventDetail() {
           </div>
         </div>
       </section>
+      <EventGalleries id={id}/>
     </div>
   );
 }

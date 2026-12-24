@@ -1,3 +1,10 @@
+import AdminCollection from '../pages/admin/collection/page.jsx';
+import Legal from '../pages/legal/page.jsx';
+import AdminRequests from '../pages/admin/requests/page.jsx';
+import AdminNewsletter from '../pages/admin/newsletter/page.jsx';
+import Newsletter from '../pages/newsletter/page.jsx';
+import Account from '../pages/account/page.jsx';
+import AdminPages from '../pages/admin/pages/page.jsx';
 import type { RouteObject } from "react-router-dom";
 import NotFound from "../pages/NotFound.jsx";
 import Home from "../pages/home/page.jsx";
@@ -15,19 +22,16 @@ import Register from "../pages/register/page.jsx";
 import AdminLayout from "../components/AdminLayout.jsx";
 import AdminDashboard from "../pages/admin/dashboard/page.jsx";
 import AdminMessages from "../pages/admin/messages/page.jsx";
-import AdminEvents from "../pages/admin/events/page.jsx";
-import AdminPrograms from "../pages/admin/programs/page.jsx";
-import AdminCommunities from "../pages/admin/communities/page.jsx";
 import AdminGallery from "../pages/admin/gallery/page.jsx";
-import AdminVideos from "../pages/admin/videos/page.jsx";
-import AdminTestimonials from "../pages/admin/testimonials/page.jsx";
 import AdminSettings from "../pages/admin/settings/page.jsx";
 import AdminUsers from "../pages/admin/users/page.jsx";
-import AdminMembers from "../pages/admin/members/page.jsx";
 import SetupAdmin from "../pages/setup-admin/page.jsx";
 import ResetPassword from "../pages/reset-password/page.jsx";
 
 const routes: RouteObject[] = [
+  {path:"/legal/:slug",element:<Legal />},
+  {path:"/newsletter",element:<Newsletter />},
+  {path:"/account",element:<Account />},
   {
     path: "/",
     element: <Home />,
@@ -90,15 +94,18 @@ const routes: RouteObject[] = [
     children: [
       { path: "", element: <AdminDashboard /> },
       { path: "messages", element: <AdminMessages /> },
-      { path: "events", element: <AdminEvents /> },
-      { path: "programs", element: <AdminPrograms /> },
-      { path: "communities", element: <AdminCommunities /> },
+      { path: "events", element: <AdminCollection resource="events" /> },
+      { path: "programs", element: <AdminCollection resource="programs" /> },
+      { path: "communities", element: <AdminCollection resource="communities" /> },
       { path: "gallery", element: <AdminGallery /> },
-      { path: "videos", element: <AdminVideos /> },
-      { path: "testimonials", element: <AdminTestimonials /> },
+      { path: "videos", element: <AdminCollection resource="videos" /> },
+      { path: "testimonials", element: <AdminCollection resource="testimonials" /> },
       { path: "users", element: <AdminUsers /> },
-      { path: "members", element: <AdminMembers /> },
+      { path: "members", element: <AdminUsers members /> },
       { path: "settings", element: <AdminSettings /> },
+      { path: "pages", element: <AdminPages /> },
+      { path: "newsletter", element: <AdminNewsletter /> },
+      { path: "requests", element: <AdminRequests /> },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import NotificationBell from './NotificationBell';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { siteSettings } from '../config/settings';
@@ -6,7 +7,7 @@ import { useAuth } from '../hooks/useAuth';
 
 export default function Navbar() {
   const { t, lang, changeLang } = useTranslation();
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -30,6 +31,7 @@ export default function Navbar() {
     { path: '/gallery', label: t('nav.gallery') },
     { path: '/videos', label: t('nav.videos') },
     { path: '/contact', label: t('nav.contact') },
+    ...(user ? [{path:'/account',label:'Mon compte'}] : []),
   ];
 
   const languages = [
@@ -99,7 +101,7 @@ export default function Navbar() {
                 {link.label}
               </button>
             ))}
-            {user && (
+            {user && isAdmin && (
               <Link
                 to="/admin"
                 className={`px-3 py-2 rounded-lg text-sm font-medium transition-all hover:bg-black/5 whitespace-nowrap ${
@@ -160,6 +162,8 @@ export default function Navbar() {
               )}
             </div>
 
+            <NotificationBell user={user} dark={isScrolled}/>
+            {!user && <Link to="/login" className={`hidden lg:block px-3 py-2 text-sm ${isScrolled?'text-gray-700':'text-white'}`}>Connexion</Link>}
             {/* User menu */}
             {user && (
               <div className="relative hidden lg:block">
@@ -178,14 +182,15 @@ export default function Navbar() {
                 </button>
                 {userMenuOpen && (
                   <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
-                    <Link
+                    <Link to="/account" onClick={()=>setUserMenuOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-gray-50">Mon compte</Link>
+                    {isAdmin && <Link
                       to="/admin"
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                     >
                       <i className="ri-dashboard-line"></i>
                       {t('nav.admin')}
-                    </Link>
+                    </Link>}
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
@@ -253,16 +258,17 @@ export default function Navbar() {
                 {link.label}
               </button>
             ))}
+            {!user && <Link to="/login" onClick={()=>setIsOpen(false)} className="block px-4 py-3">Connexion</Link>}
             {user && (
               <>
-                <Link
+                {isAdmin && <Link
                   to="/admin"
                   onClick={() => setIsOpen(false)}
                   className={`w-full flex items-center gap-2 px-4 py-3 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors font-medium transform duration-300 ${isOpen ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`}
                   style={{ transitionDelay: isOpen ? `${120 + navLinks.length * 40}ms` : '0ms' }}
                 >
                   {t('nav.admin')}
-                </Link>
+                </Link>}
                 <button
                   onClick={() => { handleLogout(); setIsOpen(false); }}
                   className={`w-full text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-amber-50 hover:text-amber-700 transition-colors font-medium transform duration-300 ${isOpen ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`}

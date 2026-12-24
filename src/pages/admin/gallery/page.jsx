@@ -1,273 +1,40 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
-import { useTranslation } from '../../../hooks/useTranslation';
-import { siteSettings } from '../../../config/settings';
-import Toast from '../../../components/base/Toast';
-import { useToast } from '../../../hooks/useToast';
-
-export default function AdminGallery() {
-  const { t } = useTranslation();
-  const { toast, showToast } = useToast();
-  const [folders, setFolders] = useState([]);
-  const [images, setImages] = useState([]);
-  const [selectedFolder, setSelectedFolder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [folderModal, setFolderModal] = useState(false);
-  const [imageModal, setImageModal] = useState(false);
-  const [folderForm, setFolderForm] = useState({ id: null, name: '', cover_image: '', description: '' });
-  const [imageUrl, setImageUrl] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const fetchFolders = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.from('gallery_folders').select('*').order('name', { ascending: true });
-      if (error) throw error;
-      setFolders(data || []);
-    } catch (e) {
-      console.error('Error fetching folders:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchImages = async (folderId) => {
-    try {
-      const { data, error } = await supabase.from('gallery_images').select('*').eq('folder_id', folderId).order('created_at', { ascending: false });
-      if (error) throw error;
-      setImages(data || []);
-    } catch (e) {
-      console.error('Error fetching images:', e);
-    }
-  };
-
-  useEffect(() => {
-    fetchFolders();
-  }, []);
-
-  useEffect(() => {
-    if (selectedFolder) {
-      fetchImages(selectedFolder.id);
-    } else {
-      setImages([]);
-    }
-  }, [selectedFolder]);
-
-  const handleFolderSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      const payload = { ...folderForm };
-      delete payload.id;
-      if (folderForm.id) {
-        const { error } = await supabase.from('gallery_folders').update(payload).eq('id', folderForm.id);
-        if (error) throw error;
-        showToast('success', t('common.edit') + ' .');
-      } else {
-        const { error } = await supabase.from('gallery_folders').insert(payload);
-        if (error) throw error;
-        showToast('success', t('common.add') + ' .');
-      }
-      setFolderModal(false);
-      fetchFolders();
-    } catch (e) {
-      showToast('error', t('common.error') + ' : ' + e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteFolder = async (id) => {
-    if (!confirm(t('common.delete') + ' ?')) return;
-    try {
-      const { error } = await supabase.from('gallery_folders').delete().eq('id', id);
-      if (error) throw error;
-      showToast('success', t('common.delete') + ' .');
-      fetchFolders();
-      if (selectedFolder?.id === id) setSelectedFolder(null);
-    } catch (e) {
-      showToast('error', t('common.error'));
-    }
-  };
-
-  const handleAddImage = async (e) => {
-    e.preventDefault();
-    if (!imageUrl.trim() || !selectedFolder) return;
-    setSubmitting(true);
-    try {
-      const { error } = await supabase.from('gallery_images').insert({ folder_id: selectedFolder.id, image_url: imageUrl });
-      if (error) throw error;
-      showToast('success', t('common.add') + ' .');
-      setImageUrl('');
-      setImageModal(false);
-      fetchImages(selectedFolder.id);
-    } catch (e) {
-      showToast('error', t('common.error') + ' : ' + e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteImage = async (id) => {
-    if (!confirm(t('common.delete') + ' ?')) return;
-    try {
-      const { error } = await supabase.from('gallery_images').delete().eq('id', id);
-      if (error) throw error;
-      showToast('success', t('common.delete') + ' .');
-      fetchImages(selectedFolder.id);
-    } catch (e) {
-      showToast('error', t('common.error'));
-    }
-  };
-
-  return (
-    <div>
-      <Toast toast={toast} />
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold" style={{ fontFamily: 'Playfair Display, serif', color: siteSettings.colors.text }}>
-          {t('admin.gallery')}
-        </h1>
-        <div className="flex gap-2">
-          {selectedFolder && (
-            <button
-              onClick={() => setImageModal(true)}
-              className="px-4 py-2 rounded-md text-white text-sm font-medium whitespace-nowrap"
-              style={{ backgroundColor: siteSettings.colors.secondary, cursor: 'pointer' }}
-            >
-              + {t('common.add')}
-            </button>
-          )}
-          <button
-            onClick={() => { setFolderForm({ id: null, name: '', cover_image: '', description: '' }); setFolderModal(true); }}
-            className="px-4 py-2 rounded-md text-white text-sm font-medium whitespace-nowrap"
-            style={{ backgroundColor: siteSettings.colors.primary, cursor: 'pointer' }}
-          >
-            + {t('common.add')}
-          </button>
-        </div>
-      </div>
-
-      {selectedFolder ? (
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <button
-              onClick={() => setSelectedFolder(null)}
-              className="text-sm underline"
-              style={{ color: siteSettings.colors.primary }}
-            >
-              ← {t('common.back')}
-            </button>
-            <span className="text-sm font-medium" style={{ color: siteSettings.colors.text }}>{selectedFolder.name}</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {images.map((img) => (
-              <div key={img.id} className="relative group rounded-lg overflow-hidden aspect-square border" style={{ borderColor: '#E5E7EB' }}>
-                <img src={img.image_url} alt="" className="w-full h-full object-cover" />
-                <button
-                  onClick={() => handleDeleteImage(img.id)}
-                  className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-md bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <i className="ri-delete-bin-line text-sm"></i>
-                </button>
-              </div>
-            ))}
-            {images.length === 0 && (
-              <p className="text-sm col-span-full" style={{ color: siteSettings.colors.textLight }}>{t('common.none')}.</p>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          {loading ? (
-            <p className="text-sm" style={{ color: siteSettings.colors.textLight }}>{t('common.loading')}</p>
-          ) : folders.length === 0 ? (
-            <p className="text-sm" style={{ color: siteSettings.colors.textLight }}>{t('common.none')}.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {folders.map((folder) => (
-                <div
-                  key={folder.id}
-                  className="rounded-lg border overflow-hidden cursor-pointer transition-colors hover:border-amber-300"
-                  style={{ backgroundColor: 'white', borderColor: '#E5E7EB' }}
-                  onClick={() => setSelectedFolder(folder)}
-                >
-                  <div className="aspect-video relative">
-                    <img src={folder.cover_image || 'https://via.placeholder.com/400x225?text=No+Image'} alt={folder.name} className="w-full h-full object-cover" />
-                    <div className="absolute top-2 right-2 flex gap-1">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFolderForm({ ...folder });
-                          setFolderModal(true);
-                        }}
-                        className="w-7 h-7 flex items-center justify-center rounded-md bg-white/90 text-amber-600 hover:bg-white transition-colors"
-                      >
-                        <i className="ri-edit-line text-sm"></i>
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); handleDeleteFolder(folder.id); }}
-                        className="w-7 h-7 flex items-center justify-center rounded-md bg-white/90 text-red-500 hover:bg-white transition-colors"
-                      >
-                        <i className="ri-delete-bin-line text-sm"></i>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <p className="text-sm font-semibold" style={{ color: siteSettings.colors.text }}>{folder.name}</p>
-                    <p className="text-xs mt-1" style={{ color: siteSettings.colors.textLight }}>{folder.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {folderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="w-full max-w-md rounded-lg p-6" style={{ backgroundColor: 'white' }}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold" style={{ color: siteSettings.colors.text }}>{folderForm.id ? t('common.edit') : t('common.add')}</h3>
-              <button onClick={() => setFolderModal(false)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 transition-colors">
-                <i className="ri-close-line text-lg"></i>
-              </button>
-            </div>
-            <form onSubmit={handleFolderSubmit} className="space-y-3">
-              <input type="text" placeholder={t('common.folder') + ' ' + t('common.name')} value={folderForm.name} onChange={(e) => setFolderForm({ ...folderForm, name: e.target.value })} required className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-              <input type="text" placeholder={t('common.coverImage') + ' URL'} value={folderForm.cover_image} onChange={(e) => setFolderForm({ ...folderForm, cover_image: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-              <textarea placeholder={t('common.description')} value={folderForm.description} onChange={(e) => setFolderForm({ ...folderForm, description: e.target.value })} rows={2} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200 resize-none" style={{ borderColor: '#E5E7EB' }} />
-              <div className="flex gap-2">
-                <button type="submit" disabled={submitting} className="px-4 py-2 rounded-md text-white text-sm font-medium whitespace-nowrap" style={{ backgroundColor: siteSettings.colors.primary, cursor: 'pointer' }}>
-                  {submitting ? t('common.loading') : t('common.save')}
-                </button>
-                <button type="button" onClick={() => setFolderModal(false)} className="px-4 py-2 rounded-md text-sm border whitespace-nowrap" style={{ borderColor: '#E5E7EB', color: siteSettings.colors.textLight }}>{t('common.cancel')}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {imageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="w-full max-w-md rounded-lg p-6" style={{ backgroundColor: 'white' }}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold" style={{ color: siteSettings.colors.text }}>{t('common.add')}</h3>
-              <button onClick={() => setImageModal(false)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 transition-colors">
-                <i className="ri-close-line text-lg"></i>
-              </button>
-            </div>
-            <form onSubmit={handleAddImage} className="space-y-3">
-              <input type="text" placeholder={t('common.image') + ' URL'} value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} required className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-              <div className="flex gap-2">
-                <button type="submit" disabled={submitting} className="px-4 py-2 rounded-md text-white text-sm font-medium whitespace-nowrap" style={{ backgroundColor: siteSettings.colors.primary, cursor: 'pointer' }}>
-                  {submitting ? t('common.loading') : t('common.add')}
-                </button>
-                <button type="button" onClick={() => setImageModal(false)} className="px-4 py-2 rounded-md text-sm border whitespace-nowrap" style={{ borderColor: '#E5E7EB', color: siteSettings.colors.textLight }}>{t('common.cancel')}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+import Modal from '../../../components/Modal';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../../lib/api';
+import { uploadImage } from '../../../lib/imagekit';
+const langs=['fr','en','de','zh','es','it','pt'];
+export default function AdminGallery(){
+ const [folders,setFolders]=useState([]),[events,setEvents]=useState([]),[selected,setSelected]=useState(null),[images,setImages]=useState([]),[imageEditing,setImageEditing]=useState(null);
+ const [page,setPage]=useState(1),[pages,setPages]=useState(1),[editing,setEditing]=useState(null),[lang,setLang]=useState('fr'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ async function load(){const r=await apiFetch('/api/gallery/folders?page='+page+'&limit=15',{lang:'raw'});setFolders(r.data);setPages(r.pagination.pages);}
+ async function loadEvents(){let p=1,n=1,out=[];while(p<=n){const r=await apiFetch('/api/events?page='+p+'&limit=100',{lang:'fr'});out.push(...r.data);n=r.pagination.pages;p++;}setEvents(out);}
+ async function photos(id){const r=await apiFetch('/api/gallery/folders/'+id,{lang:'raw'});setImages(r.images || []);}
+ useEffect(()=>{load().catch(e=>setMessage(e.message));},[page]);
+ useEffect(()=>{loadEvents().catch(e=>setMessage(e.message));},[]);
+ async function run(fn){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ function open(f){setSelected(f);run(()=>photos(f._id));}
+ function edit(f){setEditing(f?{...f}:{name:{},description:{},event:null,isPublished:true});setLang('fr');}
+ async function save(e){e.preventDefault();await run(async()=>{const {_id, name,description,event,coverImage,isPublished}=editing;await apiFetch('/api/gallery/folders'+(_id?'/'+_id:''),{method:_id?'PUT':'POST',body:{name,description,event:event || null,coverImage,isPublished}});setEditing(null);await load();});}
+ async function removeFolder(f){if(!confirm('Supprimer cette galerie et ses photos ?'))return;await run(async()=>{await apiFetch('/api/gallery/folders/'+f._id,{method:'DELETE'});await load();});}
+ async function addFiles(e){const files=Array.from(e.target.files || []);e.target.value='';if(files.length+images.length>10){setMessage('Maximum 10 photos par galerie.');return;}
+ await run(async()=>{try{for(const file of files){const imageUrl=await uploadImage(file);await apiFetch('/api/gallery/images',{method:'POST',body:{folder:selected._id,imageUrl}});}}finally{await photos(selected._id);await load();}});}
+ async function removeImage(img){if(!confirm('Supprimer cette photo de la galerie ?'))return;await run(async()=>{await apiFetch('/api/gallery/images/'+img._id,{method:'DELETE'});await photos(selected._id);await load();});}
+ async function saveCaption(e){e.preventDefault();await run(async()=>{await apiFetch('/api/gallery/images/'+imageEditing._id,{method:'PUT',body:{caption:imageEditing.caption || {},description:imageEditing.description || {}}});setImageEditing(null);await photos(selected._id);});}
+ async function cover(img){await run(async()=>{await apiFetch('/api/gallery/folders/'+selected._id,{method:'PUT',body:{coverImage:img.imageUrl}});await load();setMessage('Couverture enregistrée.');});}
+ return <section className="space-y-4"><h1 className="text-2xl font-bold">Gestion des galeries</h1>{message && <p role="status">{message}</p>}
+ {selected ? <><button onClick={()=>{setSelected(null);setImages([]);}}>← Galeries</button><h2 className="text-xl">{selected.name?.fr} · {images.length}/10 photos</h2>
+ <label className="block">Ajouter des photos via ImageKit<input type="file" accept="image/*" multiple disabled={busy || images.length>=10} onChange={addFiles}/></label>
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{images.map(i=><div key={i._id}><img src={i.imageUrl} alt={i.caption?.fr || ''} className="aspect-square object-cover w-full"/><div className="flex flex-wrap gap-2"><button onClick={()=>{setImageEditing({...i});setLang('fr');}}>Légende</button><button onClick={()=>cover(i)}>Couverture</button><button disabled={busy} onClick={()=>removeImage(i)}>Supprimer</button></div></div>)}</div>
+ </> : <><button className="bg-amber-500 px-3 py-2" onClick={()=>edit(null)}>+ Créer une galerie</button>{folders.map(f=><div key={f._id} className="p-3 bg-white border flex flex-wrap gap-4"><button onClick={()=>open(f)}>{f.name?.fr} · {f.photoCount}/10</button><button onClick={()=>edit(f)}>Modifier</button><button disabled={busy} onClick={()=>removeFolder(f)}>Supprimer</button></div>)}
+ <div className="flex gap-3"><button disabled={page<=1} onClick={()=>setPage(page-1)}>Précédent</button>{page}/{pages}<button disabled={page>=pages} onClick={()=>setPage(page+1)}>Suivant</button></div></>}
+ {imageEditing && <Modal title="Photo" onClose={()=>setImageEditing(null)}><form onSubmit={saveCaption} className="space-y-3">
+ {langs.map(l=><button key={l} type="button" className={'border px-2 '+(lang===l?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}
+ {['caption','description'].map(k=><label key={k} className="block">{k} ({lang})<textarea className="border p-2 w-full" value={imageEditing[k]?.[lang] || ''} onChange={e=>setImageEditing({...imageEditing,[k]:{...imageEditing[k],[lang]:e.target.value}})}/></label>)}
+ <button disabled={busy} className="bg-amber-500 px-3 py-2">Enregistrer</button></form></Modal>}
+ {editing && <Modal title="Galerie" onClose={()=>setEditing(null)}><form onSubmit={save} className="space-y-3 bg-white p-4 border">{langs.map(l=><button key={l} type="button" className={'border px-2 '+(lang===l?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l}</button>)}
+ {['name','description'].map(k=><label className="block" key={k}>{k} ({lang})<input required={k==='name' && lang==='fr'} className="border p-2 w-full" value={editing[k]?.[lang] || ''} onChange={e=>setEditing({...editing,[k]:{...editing[k],[lang]:e.target.value}})}/></label>)}
+ <label className="block">Événement<select className="border p-2" value={editing.event || ''} onChange={e=>setEditing({...editing,event:e.target.value})}><option value="">Aucun</option>{events.map(v=><option key={v._id} value={v._id}>{v.title}</option>)}</select></label>
+ <label><input type="checkbox" checked={editing.isPublished!==false} onChange={e=>setEditing({...editing,isPublished:e.target.checked})}/> Publiée</label>
+ <button disabled={busy}>Enregistrer</button> <button type="button" onClick={()=>setEditing(null)}>Annuler</button></form></Modal>}
+ </section>;
 }

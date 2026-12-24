@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
@@ -18,7 +18,7 @@ export default function AdminVideos() {
   const fetchItems = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
+      const { data, error } = await dataClient.from('videos').select('*').order('created_at', { ascending: false });
       if (error) throw error;
       setItems(data || []);
     } catch (e) {
@@ -49,11 +49,11 @@ export default function AdminVideos() {
       const payload = { ...form };
       delete payload.id;
       if (form.id) {
-        const { error } = await supabase.from('videos').update(payload).eq('id', form.id);
+        const { error } = await dataClient.from('videos').update(payload).eq('id', form.id);
         if (error) throw error;
         showToast('success', 'Vidéo mise à jour.');
       } else {
-        const { error } = await supabase.from('videos').insert(payload);
+        const { error } = await dataClient.from('videos').insert(payload);
         if (error) throw error;
         showToast('success', 'Vidéo ajoutée.');
       }
@@ -69,7 +69,7 @@ export default function AdminVideos() {
   const handleDelete = async (id) => {
     if (!confirm('Supprimer cette vidéo ?')) return;
     try {
-      const { error } = await supabase.from('videos').delete().eq('id', id);
+      const { error } = await dataClient.from('videos').delete().eq('id', id);
       if (error) throw error;
       showToast('success', 'Vidéo supprimée.');
       fetchItems();

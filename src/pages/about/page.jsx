@@ -1,10 +1,11 @@
+import PageExtras from '../../components/PageExtras';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { siteSettings } from '../../config/settings';
 import useActiveSection from '../../hooks/useActiveSection.jsx';
 
 function About() {
-  const { t } = useTranslation();
+  const { t, blocks } = useTranslation();
   const navigate = useNavigate();
 
   const sectionIds = ['histoire', 'vision', 'valeurs', 'pasteur', 'objectifs'];
@@ -53,7 +54,7 @@ function About() {
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Warm%20golden%20light%20streaming%20through%20stained%20glass%20windows%20in%20a%20modern%20church%20interior%2C%20people%20worshipping%20with%20raised%20hands%2C%20soft%20bokeh%2C%20spiritual%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20wide%20angle%20shot%2C%20professional%20photography&width=1400&height=500&seq=about-hero-1&orientation=landscape"
+          src={blocks['about.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20golden%20light%20streaming%20through%20stained%20glass%20windows%20in%20a%20modern%20church%20interior%2C%20people%20worshipping%20with%20raised%20hands%2C%20soft%20bokeh%2C%20spiritual%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20wide%20angle%20shot%2C%20professional%20photography&width=1400&height=500&seq=about-hero-1&orientation=landscape"}
           alt="About Emmaus"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -63,10 +64,10 @@ function About() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('about.title')}
+            {blocks['about.hero']?.title || t('about.title')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('about.subtitle')}
+            {blocks['about.hero']?.subtitle || t('about.subtitle')}
           </p>
         </div>
       </section>
@@ -145,7 +146,7 @@ function About() {
                 {t('about.vision')}
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed">
-                {siteSettings.vision}
+                {blocks['about.vision']?.content || siteSettings.vision}
               </p>
             </div>
             {/* Mission */}
@@ -160,7 +161,7 @@ function About() {
                 {t('about.mission')}
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed">
-                {siteSettings.mission}
+                {blocks['about.mission']?.content || siteSettings.mission}
               </p>
             </div>
           </div>
@@ -190,10 +191,10 @@ function About() {
                     <i className={`${value.icon} text-amber-600 text-xl`}></i>
                   </div>
                   <h3 className="font-semibold text-gray-900 mb-2 text-sm">
-                    {t(`about.valuesList.${value.key}.title`)}
+                    {blocks['about.values.'+value.key]?.title || t(`about.valuesList.${value.key}.title`)}
                   </h3>
                   <p className="text-gray-500 text-xs leading-relaxed">
-                    {t(`about.valuesList.${value.key}.desc`)}
+                    {blocks['about.values.'+value.key]?.content || t(`about.valuesList.${value.key}.desc`)}
                   </p>
                 </div>
               ))}
@@ -226,7 +227,7 @@ function About() {
                   {siteSettings.pastor.name}
                 </h3>
                 <p className="text-amber-600 text-sm font-medium mb-4">
-                  {siteSettings.pastor.title}
+                  {blocks['about.pastor']?.subtitle || siteSettings.pastor.title}
                 </p>
                 <p className="text-gray-600 text-sm leading-relaxed mb-4">
                   {t('about.pastorBio1')}
@@ -308,6 +309,7 @@ function About() {
           </div>
         </div>
       </section>
+      <PageExtras page="about" />
     </div>
   );
 }

@@ -1,169 +1,20 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
-import { useTranslation } from '../../../hooks/useTranslation';
-import { siteSettings } from '../../../config/settings';
-import Toast from '../../../components/base/Toast';
-import { useToast } from '../../../hooks/useToast';
-
-export default function AdminSettings() {
-  const { t } = useTranslation();
-  const { toast, showToast } = useToast();
-  const [settings, setSettings] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  const fetchSettings = async () => {
-    try {
-      const { data, error } = await supabase.from('site_settings').select('*').limit(1).maybeSingle();
-      if (error) throw error;
-      setSettings(data || {
-        site_name: '',
-        logo: '',
-        primary_color: '#D4A853',
-        secondary_color: '#2D5F3F',
-        phone: '',
-        email: '',
-        address: '',
-        whatsapp: '',
-        facebook: '',
-        instagram: '',
-        youtube: '',
-        footer_text: '',
-      });
-    } catch (e) {
-      console.error('Error fetching settings:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setSaved(false);
-    try {
-      if (settings.id) {
-        const { error } = await supabase.from('site_settings').update(settings).eq('id', settings.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('site_settings').insert(settings);
-        if (error) throw error;
-      }
-      showToast('success', 'Paramètres enregistrés avec succès.');
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch (e) {
-      showToast('error', 'Erreur : ' + e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (loading) {
-    return <p className="text-sm" style={{ color: siteSettings.colors.textLight }}>{t('common.loading')}</p>;
-  }
-
-  if (!settings) return null;
-
-  return (
-    <div>
-      <Toast toast={toast} />
-      <h1 className="text-xl font-bold mb-4" style={{ fontFamily: 'Playfair Display, serif', color: siteSettings.colors.text }}>
-        {t('admin.settings')}
-      </h1>
-
-      {saved && (
-        <div className="mb-4 p-3 rounded-md bg-green-50 text-green-700 text-sm border border-green-200">
-          {t('common.success')}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4 max-w-2xl">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.siteName')}</label>
-            <input type="text" value={settings.site_name || ''} onChange={(e) => setSettings({ ...settings, site_name: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.logoUrl')}</label>
-            <input type="text" value={settings.logo || ''} onChange={(e) => setSettings({ ...settings, logo: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.primaryColor')}</label>
-            <div className="flex gap-2">
-              <input type="color" value={settings.primary_color || '#D4A853'} onChange={(e) => setSettings({ ...settings, primary_color: e.target.value })} className="w-10 h-10 rounded-md border cursor-pointer" style={{ borderColor: '#E5E7EB' }} />
-              <input type="text" value={settings.primary_color || ''} onChange={(e) => setSettings({ ...settings, primary_color: e.target.value })} className="flex-1 px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.secondaryColor')}</label>
-            <div className="flex gap-2">
-              <input type="color" value={settings.secondary_color || '#2D5F3F'} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} className="w-10 h-10 rounded-md border cursor-pointer" style={{ borderColor: '#E5E7EB' }} />
-              <input type="text" value={settings.secondary_color || ''} onChange={(e) => setSettings({ ...settings, secondary_color: e.target.value })} className="flex-1 px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.phone')}</label>
-            <input type="text" value={settings.phone || ''} onChange={(e) => setSettings({ ...settings, phone: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.email')}</label>
-            <input type="email" value={settings.email || ''} onChange={(e) => setSettings({ ...settings, email: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.address')}</label>
-          <input type="text" value={settings.address || ''} onChange={(e) => setSettings({ ...settings, address: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>WhatsApp</label>
-            <input type="text" value={settings.whatsapp || ''} onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>Facebook</label>
-            <input type="text" value={settings.facebook || ''} onChange={(e) => setSettings({ ...settings, facebook: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>Instagram</label>
-            <input type="text" value={settings.instagram || ''} onChange={(e) => setSettings({ ...settings, instagram: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>YouTube</label>
-            <input type="text" value={settings.youtube || ''} onChange={(e) => setSettings({ ...settings, youtube: e.target.value })} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200" style={{ borderColor: '#E5E7EB' }} />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1" style={{ color: siteSettings.colors.text }}>{t('common.footerText')}</label>
-          <textarea value={settings.footer_text || ''} onChange={(e) => setSettings({ ...settings, footer_text: e.target.value })} rows={2} className="w-full px-3 py-2 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200 resize-none" style={{ borderColor: '#E5E7EB' }} />
-        </div>
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-6 py-2.5 rounded-md text-white text-sm font-medium whitespace-nowrap"
-          style={{ backgroundColor: siteSettings.colors.primary, cursor: 'pointer' }}
-        >
-          {submitting ? t('common.loading') : t('common.save')}
-        </button>
-      </form>
-    </div>
-  );
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../../lib/api';
+import { uploadImage } from '../../../lib/imagekit';
+const langs=['fr','en','de','zh','es','it','pt'];
+export default function AdminSettings(){
+ const [form,setForm]=useState(null),[lang,setLang]=useState('fr'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{apiFetch('/api/settings',{lang:'raw'}).then(setForm).catch(e=>setMessage(e.message));},[]);
+ function set(path,value){setForm(f=>{const n=structuredClone(f);const parts=path.split('.');let o=n;for(const p of parts.slice(0,-1))o=o[p] ||= {};o[parts.at(-1)]=value;return n;});}
+ function value(path){return path.split('.').reduce((o,k)=>o?.[k],form);}
+ async function upload(k,file){if(!file)return;setBusy(true);try{set(k,await uploadImage(file));}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ async function save(e){e.preventDefault();setBusy(true);try{const {_id,__v,createdAt,updatedAt,...body}=form;await apiFetch('/api/settings',{method:'PUT',body});setMessage('Paramètres enregistrés.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ return <section className="space-y-4 max-w-3xl"><h1 className="text-2xl font-bold">Paramètres du site</h1>{message && <p role="status">{message}</p>}
+ {form && <form onSubmit={save} className="space-y-3 bg-white p-4 rounded">
+ {['siteName','logo','newsletterImage','logoAlt','phone','whatsapp','address','email','copyright','social.facebook','social.instagram','social.youtube','social.twitter','social.x','social.tiktok','serviceTimes.sunday','serviceTimes.wednesday','pastor.name','pastor.photo',...['primary','secondary','footer','footerText','text','backgroundWarm'].map(k=>'colors.'+k)].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={value(k) || ''} onChange={e=>set(k,e.target.value)}/>
+ {['logo','newsletterImage','pastor.photo'].includes(k) && <input type="file" accept="image/*" disabled={busy} onChange={e=>upload(k,e.target.files[0])}/>}</label>)}
+ {['phones','whatsappNumbers','addresses'].map(k=><label key={k} className="block">{k} (une valeur par ligne)<textarea className="border p-2 w-full" value={(form[k] || []).join('\n')} onChange={e=>set(k,e.target.value.split('\n'))}/></label>)}
+ <div className="flex gap-1 flex-wrap">{langs.map(l=><button key={l} type="button" className={'border px-3 '+(l===lang?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</div>
+ {['tagline','footerText','slogan','vision','mission','pastor.title','pastor.message'].map(k=><label key={k} className="block">{k} ({lang})<textarea className="border p-2 w-full" value={value(k)?.[lang] || ''} onChange={e=>set(k,{...value(k),[lang]:e.target.value})}/></label>)}
+ <button disabled={busy} className="bg-amber-500 px-4 py-2">Enregistrer</button></form>}</section>;
 }

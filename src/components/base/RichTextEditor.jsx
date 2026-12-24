@@ -1,15 +1,7 @@
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
+import { useRef } from 'react';
 
-const modules = {
-  toolbar: [
-    [{ header: [2, 3, false] }],
-    ['bold', 'italic', 'underline'],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    ['link', 'clean'],
-  ],
-};
-
-export default function RichTextEditor({ value, onChange, placeholder = 'Écrivez votre contenu…' }) {
-  return <ReactQuill theme="snow" value={value || ''} onChange={onChange} modules={modules} placeholder={placeholder} />;
+export default function RichTextEditor({value,onChange,placeholder='Écrivez votre contenu…'}){
+  const editor=useRef(null);
+  return <textarea ref={editor} className="border rounded p-3 w-full min-h-32" value={value || ''}
+    placeholder={placeholder} onChange={e=>onChange(e.target.value)}/>;
 }

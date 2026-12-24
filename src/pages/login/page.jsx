@@ -1,8 +1,9 @@
+import { apiFetch } from '../../lib/api';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from '../../hooks/useTranslation';
-import { supabase } from '../../lib/supabase';
+
 import { siteSettings } from '../../config/settings';
 
 export default function Login() {
@@ -32,18 +33,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       const data = await login(email, password);
-      if (data?.user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.user.id)
-          .maybeSingle();
-        if (profile?.role === 'admin') {
-          navigate('/admin');
-        } else {
-          navigate('/setup-admin');
-        }
-      }
+      if (data?.user) navigate(['superadmin','admin','editor','support'].includes(data.user.role) ? '/admin' : '/');
     } catch (err) {
       setError(err.message || t('login.loginError'));
     } finally {
@@ -57,10 +47,7 @@ export default function Login() {
     setResetSuccess(false);
     setResetSending(true);
     try {
-      const { error: err } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: window.location.origin + '/reset-password',
-      });
-      if (err) throw err;
+      await apiFetch('/api/account/forgot',{method:'POST',body:{email:resetEmail}});
       setResetSuccess(true);
       setResetEmail('');
     } catch (err) {

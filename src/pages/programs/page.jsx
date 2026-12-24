@@ -1,14 +1,20 @@
+import Pagination from '../../components/Pagination';
+import { useState } from 'react';
+import RegistrationModal from '../../components/RegistrationModal';
+import PageExtras from '../../components/PageExtras';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { useSupabaseData } from '../../hooks/useSupabaseData.jsx';
+import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapProgram } from '../../lib/mapDbData';
 import { mockPrograms } from '../../mocks/data.js';
 
 function Programs() {
-  const { t } = useTranslation();
+  const [page,setPage]=useState(1);
+  const [registration,setRegistration]=useState(null);
+  const { t, blocks } = useTranslation();
   const navigate = useNavigate();
-  const { data: dbPrograms } = useSupabaseData('programs', { orderBy: 'day', ascending: true });
-  const programs = dbPrograms.length > 0 ? dbPrograms.map(mapProgram) : mockPrograms;
+  const { data: dbPrograms, total, loading } = useApiData('programs', { orderBy: 'day', ascending: true , page, limit:12});
+  const programs = dbPrograms.map(mapProgram);
 
   const handleNav = (path) => {
     navigate(path);
@@ -31,7 +37,7 @@ function Programs() {
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Modern%20church%20interior%20with%20warm%20lighting%2C%20worship%20service%20atmosphere%2C%20people%20sitting%20in%20elegant%20pews%2C%20golden%20ambient%20light%2C%20spiritual%20and%20peaceful%20mood%2C%20amber%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=programs-hero-1&orientation=landscape"
+          src={blocks['programs.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20interior%20with%20warm%20lighting%2C%20worship%20service%20atmosphere%2C%20people%20sitting%20in%20elegant%20pews%2C%20golden%20ambient%20light%2C%20spiritual%20and%20peaceful%20mood%2C%20amber%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=programs-hero-1&orientation=landscape"}
           alt="Programmes"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -41,10 +47,10 @@ function Programs() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('sections.programs')}
+            {blocks['programs.hero']?.title || t('sections.programs')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('programs.subtitle')}
+            {blocks['programs.hero']?.subtitle || t('programs.subtitle')}
           </p>
         </div>
       </section>
@@ -124,6 +130,7 @@ function Programs() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 sm:gap-3">
+                      {program.appointmentEnabled && <button onClick={()=>setRegistration(program)} className="underline">Rendez-vous</button>}
                       <span className="px-3 py-1.5 bg-[#2D5F3F]/10 text-[#2D5F3F] rounded-full text-xs font-medium">
                         {program.day}
                       </span>
@@ -167,6 +174,9 @@ function Programs() {
           </div>
         </div>
       </section>
+      <Pagination page={page} setPage={setPage} total={total} loading={loading}/>
+      <PageExtras page="programs" />
+      {registration && <RegistrationModal type="program" item={registration} onClose={()=>setRegistration(null)}/>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
 import { useToast } from '../../../hooks/useToast';
@@ -21,7 +21,7 @@ export default function AdminMembers() {
   const loadMembers = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await dataClient
         .from('profiles')
         .select('id, first_name, last_name, email, phone, country, created_at, role')
         .eq('role', 'user')
@@ -51,7 +51,7 @@ export default function AdminMembers() {
     event.preventDefault();
     setSending(true);
     try {
-      const { error } = await supabase.functions.invoke('send-member-email', { body: { memberIds: selected, subject, html: message } });
+      const { error } = await dataClient.functions.invoke('send-member-email', { body: { memberIds: selected, subject, html: message } });
       if (error) throw error;
       showToast('success', `Message envoyé à ${selected.length} membre(s).`);
       setComposerOpen(false);

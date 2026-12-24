@@ -1,16 +1,20 @@
+import Pagination from '../../components/Pagination';
+import PageExtras from '../../components/PageExtras';
+import ReactPlayer from '../../components/VideoPlayer';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { useSupabaseData } from '../../hooks/useSupabaseData.jsx';
+import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapVideo } from '../../lib/mapDbData';
 import { mockVideos } from '../../mocks/data.js';
 
 function Videos() {
-  const { t, locale } = useTranslation();
+  const [page,setPage]=useState(1);
+  const { t, locale, blocks } = useTranslation();
   const navigate = useNavigate();
   const [activeVideo, setActiveVideo] = useState(null);
-  const { data: dbVideos } = useSupabaseData('videos', { orderBy: 'created_at', ascending: false });
-  const videos = dbVideos.length > 0 ? dbVideos.map(mapVideo) : mockVideos;
+  const { data: dbVideos, total, loading } = useApiData('videos', { orderBy: 'created_at', ascending: false , page, limit:12});
+  const videos = dbVideos.map(mapVideo);
 
   const handleNav = (path) => {
     navigate(path);
@@ -39,7 +43,7 @@ function Videos() {
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Modern%20church%20video%20recording%20studio%2C%20professional%20camera%20setup%2C%20warm%20ambient%20lighting%2C%20Christian%20worship%20video%20production%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%2C%20media%20ministry%20atmosphere&width=1400&height=500&seq=videos-hero-1&orientation=landscape"
+          src={blocks['videos.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20video%20recording%20studio%2C%20professional%20camera%20setup%2C%20warm%20ambient%20lighting%2C%20Christian%20worship%20video%20production%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%2C%20media%20ministry%20atmosphere&width=1400&height=500&seq=videos-hero-1&orientation=landscape"}
           alt="Vidéos"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -49,10 +53,10 @@ function Videos() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('sections.videos')}
+            {blocks['videos.hero']?.title || t('sections.videos')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('videos.subtitle')}
+            {blocks['videos.hero']?.subtitle || t('videos.subtitle')}
           </p>
         </div>
       </section>
@@ -74,12 +78,7 @@ function Videos() {
                 </button>
               </div>
               <div className="relative aspect-video rounded-xl overflow-hidden bg-black">
-                <iframe
-                  src={getYouTubeEmbedUrl(activeVideo.videoUrl)}
-                  title={activeVideo.title}
-                  className="absolute inset-0 w-full h-full"
-                  allowFullScreen
-                ></iframe>
+                <ReactPlayer src={activeVideo.videoUrl} controls playing width="100%" height="100%" />
               </div>
               <p className="text-white/60 text-xs mt-3">
                 {activeVideo.description}
@@ -104,7 +103,7 @@ function Videos() {
                     onClick={() => setActiveVideo(video)}
                   >
                     <img
-                      src={`https://img.youtube.com/vi/${video.videoUrl.split('v=')[1]}/mqdefault.jpg`}
+                      src={video.thumbnail || undefined}
                       alt={video.title}
                       className="absolute inset-0 w-full h-full object-cover"
                     />
@@ -167,6 +166,8 @@ function Videos() {
           </a>
         </div>
       </section>
+      <Pagination page={page} setPage={setPage} total={total} loading={loading}/>
+      <PageExtras page="videos" />
     </div>
   );
 }

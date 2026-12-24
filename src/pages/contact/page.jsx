@@ -1,11 +1,13 @@
+import PageExtras from '../../components/PageExtras';
 import { useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { supabase } from '../../lib/supabase';
+import { dataClient } from '../../lib/dataClient';
+import { apiUrl } from '../../lib/api';
 import { siteSettings } from '../../config/settings';
 import Select from 'react-select';
 
 function Contact() {
-  const { t, locale } = useTranslation();
+  const { t, locale, blocks } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -51,20 +53,13 @@ function Contact() {
     try {
       let imageUrl = null;
       if (imageFile) {
-        const fileExt = imageFile.name.split('.').pop();
-        const fileName = `${Date.now()}.${fileExt}`;
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('contact-images')
-          .upload(fileName, imageFile);
-        if (uploadError) {
-          console.warn('Upload error:', uploadError);
-        } else {
-          const { data: urlData } = supabase.storage.from('contact-images').getPublicUrl(fileName);
-          imageUrl = urlData?.publicUrl;
-        }
+        const response=await fetch(apiUrl+'/api/uploads/contact-image',{method:'POST',headers:{'Content-Type':imageFile.type},body:imageFile});
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.message || 'Envoi de la pièce jointe impossible.');
+        imageUrl=result.url;
       }
 
-      const { error: insertError } = await supabase.from('contact_messages').insert({
+      const { error: insertError } = await dataClient.from('contact_messages').insert({
         name: formData.name,
         email: formData.email,
         phone: formData.phone,
@@ -95,7 +90,7 @@ function Contact() {
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Warm%20welcoming%20church%20reception%20area%2C%20friendly%20people%20greeting%20visitors%2C%20modern%20church%20interior%20with%20warm%20golden%20lighting%2C%20hospitality%20desk%2C%20amber%20and%20inviting%20atmosphere%2C%20professional%20photography&width=1400&height=500&seq=contact-hero-1&orientation=landscape"
+          src={blocks['contact.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20welcoming%20church%20reception%20area%2C%20friendly%20people%20greeting%20visitors%2C%20modern%20church%20interior%20with%20warm%20golden%20lighting%2C%20hospitality%20desk%2C%20amber%20and%20inviting%20atmosphere%2C%20professional%20photography&width=1400&height=500&seq=contact-hero-1&orientation=landscape"}
           alt="Contact"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -105,10 +100,10 @@ function Contact() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('contact.title')}
+            {blocks['contact.hero']?.title || t('contact.title')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('contact.subtitle')}
+            {blocks['contact.hero']?.subtitle || t('contact.subtitle')}
           </p>
         </div>
       </section>
@@ -352,6 +347,7 @@ function Contact() {
           </div>
         </div>
       </section>
+      <PageExtras page="contact" />
     </div>
   );
 }

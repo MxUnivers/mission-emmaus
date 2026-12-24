@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import Toast from '../../../components/base/Toast';
@@ -17,7 +17,7 @@ export default function AdminPrograms() {
   const fetchItems = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('programs').select('*').order('day', { ascending: true });
+      const { data, error } = await dataClient.from('programs').select('*').order('day', { ascending: true });
       if (error) throw error;
       setItems(data || []);
     } catch (e) {
@@ -48,11 +48,11 @@ export default function AdminPrograms() {
       const payload = { ...form };
       delete payload.id;
       if (form.id) {
-        const { error } = await supabase.from('programs').update(payload).eq('id', form.id);
+        const { error } = await dataClient.from('programs').update(payload).eq('id', form.id);
         if (error) throw error;
         showToast('success', 'Programme mis à jour.');
       } else {
-        const { error } = await supabase.from('programs').insert(payload);
+        const { error } = await dataClient.from('programs').insert(payload);
         if (error) throw error;
         showToast('success', 'Programme ajouté.');
       }
@@ -68,7 +68,7 @@ export default function AdminPrograms() {
   const handleDelete = async (id) => {
     if (!confirm('Supprimer ce programme ?')) return;
     try {
-      const { error } = await supabase.from('programs').delete().eq('id', id);
+      const { error } = await dataClient.from('programs').delete().eq('id', id);
       if (error) throw error;
       showToast('success', 'Programme supprimé.');
       fetchItems();

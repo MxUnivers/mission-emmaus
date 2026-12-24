@@ -1,7 +1,9 @@
+import { useNavigate, Link } from 'react-router-dom';
 import { siteSettings } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 
 export default function Footer() {
+  const navigate=useNavigate();
   const { t, lang, changeLang } = useTranslation();
 
   const languages = [
@@ -23,12 +25,12 @@ export default function Footer() {
   ];
 
   const handleNav = (path) => {
-    window.REACT_APP_NAVIGATE(path);
+    navigate(path);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <footer className="bg-[#1A1A2E] text-white">
+    <footer className="text-white" style={{backgroundColor:siteSettings.colors.footer,color:siteSettings.colors.footerText}}>
       <div className="w-full px-4 md:px-6 lg:px-8 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12">
           {/* About */}
@@ -46,10 +48,11 @@ export default function Footer() {
                 {siteSettings.siteName}
               </span>
             </div>
-            <p className="text-gray-400 text-sm leading-relaxed mb-4">
-              {t('footer.aboutText')}
+            <p className="text-inherit opacity-80 text-sm leading-relaxed mb-4">
+              {siteSettings.footerAbout || t('footer.aboutText')}
             </p>
             <div className="flex gap-3">
+              {['x','tiktok'].filter(k=>siteSettings.social[k]).map(k=><a key={k} href={siteSettings.social[k]} target="_blank" rel="noopener noreferrer" className="text-sm underline">{k}</a>)}
               {siteSettings.social.facebook && (
                 <a
                   href={siteSettings.social.facebook}
@@ -103,7 +106,7 @@ export default function Footer() {
                 <li key={link.path}>
                   <button
                     onClick={() => handleNav(link.path)}
-                    className="text-gray-400 hover:text-amber-400 transition-colors text-sm"
+                    className="text-inherit opacity-80 hover:text-amber-400 transition-colors text-sm"
                   >
                     {link.label}
                   </button>
@@ -119,7 +122,7 @@ export default function Footer() {
             </h4>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <span className="text-gray-400 text-sm">
+                <span className="text-inherit opacity-80 text-sm">
                   {t('footer.sunday')}
                 </span>
                 <span className="text-amber-400 text-sm font-medium">
@@ -127,7 +130,7 @@ export default function Footer() {
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-400 text-sm">
+                <span className="text-inherit opacity-80 text-sm">
                   {t('footer.wednesday')}
                 </span>
                 <span className="text-amber-400 text-sm font-medium">
@@ -148,9 +151,12 @@ export default function Footer() {
               {t('footer.contact')}
             </h4>
             <div className="space-y-3">
+              {(siteSettings.addresses || []).filter(Boolean).map((a,i)=><p key={i} className="text-sm">{a}</p>)}
+              {(siteSettings.phones || []).filter(Boolean).map((n,i)=><a key={i} className="block text-sm underline" href={'tel:'+n}>{n}</a>)}
+              {(siteSettings.whatsappNumbers || []).filter(Boolean).map((n,i)=><a key={i} className="block text-sm underline" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+n.replace(/\D/g,'')}>WhatsApp {n}</a>)}
               <div className="flex items-start gap-3">
                 <i className="ri-map-pin-line text-amber-400 mt-0.5"></i>
-                <span className="text-gray-400 text-sm">
+                <span className="text-inherit opacity-80 text-sm">
                   {siteSettings.address}
                 </span>
               </div>
@@ -158,7 +164,7 @@ export default function Footer() {
                 <i className="ri-phone-line text-amber-400"></i>
                 <a
                   href={`tel:${siteSettings.phone}`}
-                  className="text-gray-400 hover:text-amber-400 transition-colors text-sm"
+                  className="text-inherit opacity-80 hover:text-amber-400 transition-colors text-sm"
                 >
                   {siteSettings.phone}
                 </a>
@@ -169,7 +175,7 @@ export default function Footer() {
                   href={`https://wa.me/${siteSettings.whatsapp.replace(/\D/g, '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-gray-400 hover:text-amber-400 transition-colors text-sm"
+                  className="text-inherit opacity-80 hover:text-amber-400 transition-colors text-sm"
                 >
                   WhatsApp
                 </a>
@@ -195,7 +201,7 @@ export default function Footer() {
                     className={`px-2 py-1 rounded text-sm transition-colors whitespace-nowrap cursor-pointer ${
                       lang === l.code
                         ? 'bg-amber-500 text-white'
-                        : 'text-gray-400 hover:text-white hover:bg-white/10'
+                        : 'text-inherit opacity-80 hover:text-white hover:bg-white/10'
                     }`}
                   >
                     <span className="mr-1">{l.flag}</span>
@@ -205,12 +211,9 @@ export default function Footer() {
               </div>
             </div>
             <div className="flex gap-4">
-              <button className="text-gray-500 hover:text-gray-300 text-sm transition-colors cursor-pointer">
-                {t('common.privacy')}
-              </button>
-              <button className="text-gray-500 hover:text-gray-300 text-sm transition-colors cursor-pointer">
-                {t('common.terms')}
-              </button>
+              <Link to="/legal/privacy" className="text-sm underline">{t('common.privacy')}</Link>
+              <Link to="/legal/terms" className="text-sm underline">{t('common.terms')}</Link>
+              <Link to="/newsletter" className="text-sm underline">Newsletter</Link>
             </div>
           </div>
         </div>

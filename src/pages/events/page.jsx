@@ -1,16 +1,19 @@
+import Pagination from '../../components/Pagination';
+import PageExtras from '../../components/PageExtras';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
-import { useSupabaseData } from '../../hooks/useSupabaseData.jsx';
+import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapEvent } from '../../lib/mapDbData';
 import { mockEvents } from '../../mocks/data.js';
 
 function Events() {
-  const { t, locale } = useTranslation();
+  const [page,setPage]=useState(1);
+  const { t, locale, blocks } = useTranslation();
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
-  const { data: dbEvents } = useSupabaseData('events', { orderBy: 'date', ascending: true });
-  const events = (dbEvents.length > 0 ? dbEvents.map(mapEvent) : mockEvents);
+  const { data: dbEvents, total, loading } = useApiData('events', { orderBy: 'date', ascending: true , page, limit:12, period:filter==='all'?null:filter});
+  const events = (dbEvents.map(mapEvent));
 
   const handleNav = (path) => {
     navigate(path);
@@ -31,22 +34,14 @@ function Events() {
     return date.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   };
 
-  const filteredEvents = filter === 'all'
-    ? events
-    : events.filter((e) => {
-        const eventDate = new Date(e.date);
-        const now = new Date();
-        if (filter === 'upcoming') return eventDate >= now;
-        if (filter === 'past') return eventDate < now;
-        return true;
-      });
+  const filteredEvents=events;
 
   return (
     <div>
       {/* Hero */}
       <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
         <img
-          src="https://readdy.ai/api/search-image?query=Colorful%20church%20event%20celebration%2C%20people%20gathering%20for%20Christian%20conference%2C%20warm%20festive%20lighting%2C%20decorated%20venue%2C%20joyful%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=events-hero-1&orientation=landscape"
+          src={blocks['events.hero']?.image || "https://readdy.ai/api/search-image?query=Colorful%20church%20event%20celebration%2C%20people%20gathering%20for%20Christian%20conference%2C%20warm%20festive%20lighting%2C%20decorated%20venue%2C%20joyful%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=events-hero-1&orientation=landscape"}
           alt="Événements"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -56,10 +51,10 @@ function Events() {
             className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('sections.events')}
+            {blocks['events.hero']?.title || t('sections.events')}
           </h1>
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
-            {t('events.subtitle')}
+            {blocks['events.hero']?.subtitle || t('events.subtitle')}
           </p>
         </div>
       </section>
@@ -70,7 +65,7 @@ function Events() {
           <div className="flex justify-center">
             <div className="inline-flex flex-wrap p-1 bg-[#FAF8F5] rounded-full">
               <button
-                onClick={() => setFilter('all')}
+                onClick={() => {setPage(1);setFilter('all');}}
                 className={`px-5 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
                   filter === 'all'
                     ? 'bg-amber-500 text-white'
@@ -80,7 +75,7 @@ function Events() {
                 {t('common.all')}
               </button>
               <button
-                onClick={() => setFilter('upcoming')}
+                onClick={() => {setPage(1);setFilter('upcoming');}}
                 className={`px-5 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
                   filter === 'upcoming'
                     ? 'bg-amber-500 text-white'
@@ -90,7 +85,7 @@ function Events() {
                 {t('common.upcoming')}
               </button>
               <button
-                onClick={() => setFilter('past')}
+                onClick={() => {setPage(1);setFilter('past');}}
                 className={`px-5 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
                   filter === 'past'
                     ? 'bg-amber-500 text-white'
@@ -161,6 +156,8 @@ function Events() {
           </div>
         </div>
       </section>
+      <Pagination page={page} setPage={setPage} total={total} loading={loading}/>
+      <PageExtras page="events" />
     </div>
   );
 }

@@ -1,52 +1,45 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { translations } from '../config/translations';
-
-const localeMap = {
-  fr: 'fr-FR',
-  en: 'en-US',
-  de: 'de-DE',
-  zh: 'zh-CN',
-  es: 'es-ES',
-  it: 'it-IT',
-  pt: 'pt-PT',
-};
-
+import { apiFetch } from '../lib/api';
+const localeMap = { fr:'fr-FR', en:'en-US', de:'de-DE', zh:'zh-CN', es:'es-ES', it:'it-IT', pt:'pt-PT' };
 const TranslationContext = createContext(null);
-
-export function TranslationProvider({ children }) {
-  const [lang, setLang] = useState('fr');
-
-  const t = useCallback((keyPath) => {
-    const keys = keyPath.split('.');
-    let value = translations[lang];
-    for (const key of keys) {
-      if (value && typeof value === 'object' && key in value) {
-        value = value[key];
-      } else {
-        return keyPath;
-      }
+const bindings = {
+  'footer.aboutText':['footer.about','content'],
+  'hero.welcome':['home.hero','title'], 'hero.subtitle':['home.hero','subtitle'],
+  'hero.verse':['home.hero','content'], 'hero.verseRef':['home.hero','content2'],
+  'hero.ctaPrimary':['home.hero','ctaLabel'], 'hero.ctaSecondary':['home.hero','ctaLabel2'],
+  'about.history':['about.history','title'], 'about.historyText1':['about.history','content'],
+  'about.historyText2':['about.history','content2'], 'about.historyText3':['about.history','content3'],
+  'about.vision':['about.vision','title'], 'about.mission':['about.mission','title'],
+  'about.pastor':['about.pastor','title'], 'about.pastorBio1':['about.pastor','content'],
+  'about.pastorBio2':['about.pastor','content2'], 'about.pastorBio3':['about.pastor','content3'],
+  'about.goals':['about.goals','title'], 'about.goalsList':['about.goals','items'],
+  'programs.ctaTitle':['programs.cta','title'], 'programs.ctaSubtitle':['programs.cta','content'],
+  'communities.intro':['communities.intro','content'],
+  'videos.subscribeTitle':['videos.subscribe','title'], 'videos.subscribeDesc':['videos.subscribe','content']
+};
+export function TranslationProvider({children}) {
+  const [lang,setLang]=useState('fr');
+  const [blocks,setBlocks]=useState({});
+  useEffect(() => {
+    let live=true;
+    apiFetch('/api/pages?published=true&limit=100',{lang,anonymous:true}).then(r => {
+      if(live) setBlocks(Object.fromEntries((r.data || []).map(b=>[b.key,b])));
+    }).catch(() => { if(live) setBlocks({}); });
+    return () => {live=false;};
+  },[lang]);
+  const t=useCallback(key => {
+    const binding=bindings[key];
+    const value=binding && blocks[binding[0]]?.[binding[1]];
+    if (value && (typeof value === 'string' || Array.isArray(value))) {
+      if (key === 'about.goalsList') return value.map(x=>x.title).filter(Boolean);
+      return value;
     }
-    return value || keyPath;
-  }, [lang]);
-
-  const changeLang = useCallback((newLang) => {
-    setLang(newLang);
-    document.documentElement.lang = newLang;
-  }, []);
-
-  const locale = localeMap[lang] || 'fr-FR';
-
-  return (
-    <TranslationContext.Provider value={{ lang, t, changeLang, locale }}>
-      {children}
-    </TranslationContext.Provider>
-  );
+    let fallback=translations[lang];
+    for(const part of key.split('.')) fallback=fallback?.[part];
+    return fallback || key;
+  },[lang,blocks]);
+  const changeLang=useCallback(l=>{setLang(l);document.documentElement.lang=l;},[]);
+  return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks}}>{children}</TranslationContext.Provider>;
 }
-
-export function useTranslation() {
-  const context = useContext(TranslationContext);
-  if (!context) {
-    throw new Error('useTranslation must be used within TranslationProvider');
-  }
-  return context;
-}
+export function useTranslation() { return useContext(TranslationContext); }

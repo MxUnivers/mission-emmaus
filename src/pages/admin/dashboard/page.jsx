@@ -4,7 +4,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell,
 } from 'recharts';
-import { supabase } from '../../../lib/supabase';
+import { apiFetch } from '../../../lib/api';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 import RecentActivity from './components/RecentActivity';
@@ -79,70 +79,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const now = new Date();
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-        const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
-        const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek).toISOString().split('T')[0];
-        const startOfChart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).toISOString().split('T')[0];
+        const r=await apiFetch('/api/dashboard');
+        setStats(r.stats);
+        setMessageChartData(formatByDay(r.charts.messagesRaw || [],'createdAt'));
+        setEventChartData(formatByDay(r.charts.eventsRaw || [],'date'));
+        setTestimonialChartData(formatByDay(r.charts.testimonialsRaw || [],'createdAt'));
+        setMessageStatusData(formatStatusData(r.charts.messageStatuses || [],t));
+        setRecentMessages((r.recent.messages || []).map(m=>({...m,id:m._id,created_at:m.createdAt})));
+        setRecentEvents((r.recent.events || []).map(e=>({...e,id:e._id,title:e.title?.fr || '',location:e.location?.fr || ''})));
 
-        const [
-          { count: eventsCount },
-          { count: eventsThisMonthCount },
-          { count: messagesCount },
-          { count: messagesUnreadCount },
-          { count: messagesThisWeekCount },
-          { count: programsCount },
-          { count: communitiesCount },
-          { count: videosCount },
-          { count: galleryCount },
-          { count: testimonialsActiveCount },
-          { count: testimonialsInactiveCount },
-          { data: messagesRaw },
-          { data: eventsRaw },
-          { data: testimonialsRaw },
-          { data: messageStatuses },
-          { data: recentMessagesData },
-          { data: recentEventsData },
-        ] = await Promise.all([
-          supabase.from('events').select('*', { count: 'exact', head: true }),
-          supabase.from('events').select('*', { count: 'exact', head: true }).gte('date', startOfMonth),
-          supabase.from('contact_messages').select('*', { count: 'exact', head: true }),
-          supabase.from('contact_messages').select('*', { count: 'exact', head: true }).eq('status', 'new'),
-          supabase.from('contact_messages').select('*', { count: 'exact', head: true }).gte('created_at', startOfWeek),
-          supabase.from('programs').select('*', { count: 'exact', head: true }),
-          supabase.from('communities').select('*', { count: 'exact', head: true }),
-          supabase.from('videos').select('*', { count: 'exact', head: true }),
-          supabase.from('gallery_folders').select('*', { count: 'exact', head: true }),
-          supabase.from('testimonials').select('*', { count: 'exact', head: true }).eq('is_active', true),
-          supabase.from('testimonials').select('*', { count: 'exact', head: true }).eq('is_active', false),
-          supabase.from('contact_messages').select('created_at').gte('created_at', startOfChart),
-          supabase.from('events').select('date').gte('date', startOfChart),
-          supabase.from('testimonials').select('created_at').gte('created_at', startOfChart),
-          supabase.from('contact_messages').select('status'),
-          supabase.from('contact_messages').select('id, name, email, subject, status, created_at').order('created_at', { ascending: false }).limit(5),
-          supabase.from('events').select('id, title, date, location, start_time, created_at').order('created_at', { ascending: false }).limit(5),
-        ]);
-
-        setStats({
-          events: eventsCount || 0,
-          eventsThisMonth: eventsThisMonthCount || 0,
-          messages: messagesCount || 0,
-          messagesUnread: messagesUnreadCount || 0,
-          messagesThisWeek: messagesThisWeekCount || 0,
-          programs: programsCount || 0,
-          communities: communitiesCount || 0,
-          videos: videosCount || 0,
-          galleryFolders: galleryCount || 0,
-          testimonialsActive: testimonialsActiveCount || 0,
-          testimonialsInactive: testimonialsInactiveCount || 0,
-        });
-
-        setMessageChartData(formatByDay(messagesRaw || [], 'created_at'));
-        setEventChartData(formatByDay(eventsRaw || [], 'date'));
-        setTestimonialChartData(formatByDay(testimonialsRaw || [], 'created_at'));
-        setMessageStatusData(formatStatusData(messageStatuses || [], t));
-        setRecentMessages(recentMessagesData || []);
-        setRecentEvents(recentEventsData || []);
       } catch (e) {
         console.error('Stats error:', e);
       } finally {

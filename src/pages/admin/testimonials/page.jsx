@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { siteSettings } from '../../../config/settings';
 
@@ -19,7 +19,7 @@ export default function AdminTestimonials() {
   const fetchItems = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await dataClient
         .from('testimonials')
         .select('*')
         .order('sort_order', { ascending: true });
@@ -72,11 +72,11 @@ export default function AdminTestimonials() {
     try {
       const payload = { name: form.name, role: form.role, content: form.content, avatar: form.avatar || null, is_active: form.is_active };
       if (form.id) {
-        const { error } = await supabase.from('testimonials').update(payload).eq('id', form.id);
+        const { error } = await dataClient.from('testimonials').update(payload).eq('id', form.id);
         if (error) throw error;
         setToast({ type: 'success', message: 'Témoignage mis à jour.' });
       } else {
-        const { error } = await supabase.from('testimonials').insert(payload);
+        const { error } = await dataClient.from('testimonials').insert(payload);
         if (error) throw error;
         setToast({ type: 'success', message: 'Témoignage ajouté.' });
       }
@@ -93,7 +93,7 @@ export default function AdminTestimonials() {
     if (!confirm('Supprimer ce témoignage ?')) return;
     setDeleteLoading(true);
     try {
-      const { error } = await supabase.from('testimonials').delete().eq('id', id);
+      const { error } = await dataClient.from('testimonials').delete().eq('id', id);
       if (error) throw error;
       setToast({ type: 'success', message: 'Témoignage supprimé.' });
       fetchItems();
@@ -114,13 +114,13 @@ export default function AdminTestimonials() {
       const itemB = items[newIndex];
       const tempOrder = itemA.sort_order;
 
-      const { error: errorA } = await supabase
+      const { error: errorA } = await dataClient
         .from('testimonials')
         .update({ sort_order: itemB.sort_order })
         .eq('id', itemA.id);
       if (errorA) throw errorA;
 
-      const { error: errorB } = await supabase
+      const { error: errorB } = await dataClient
         .from('testimonials')
         .update({ sort_order: tempOrder })
         .eq('id', itemB.id);
@@ -138,7 +138,7 @@ export default function AdminTestimonials() {
   const handleToggleActive = async (id, currentValue) => {
     setToggleLoading(id);
     try {
-      const { error } = await supabase
+      const { error } = await dataClient
         .from('testimonials')
         .update({ is_active: !currentValue })
         .eq('id', id);

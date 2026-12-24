@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../../../hooks/useTranslation.jsx';
-import { supabase } from '../../../lib/supabase';
+import { dataClient } from '../../../lib/dataClient';
 import { mapGalleryFolder } from '../../../lib/mapDbData';
 import { mockGalleryFolders } from '../../../mocks/data.js';
 
@@ -15,35 +15,13 @@ function GalleryDetail() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        const { data: folderData, error: folderError } = await supabase
-          .from('gallery_folders')
-          .select('*')
-          .eq('id', id)
-          .maybeSingle();
-        if (folderError) throw folderError;
-        if (folderData) {
-          setFolder(mapGalleryFolder(folderData));
-        } else {
-          const mockFolder = mockGalleryFolders.find((f) => f.id === id);
-          setFolder(mockFolder || null);
-        }
-
-        const { data: imagesData, error: imagesError } = await supabase
-          .from('gallery_images')
-          .select('*')
-          .eq('folder_id', id)
-          .order('created_at', { ascending: false });
-        if (imagesError) throw imagesError;
-        setImages(imagesData?.map((img) => img.image_url) || []);
-      } catch (e) {
-        const mockFolder = mockGalleryFolders.find((f) => f.id === id);
-        setFolder(mockFolder || null);
-        setImages([]);
-      } finally {
-        setLoading(false);
-      }
+    const fetchGallery=async()=>{
+      try{
+        const {data,error}=await dataClient.from('gallery_folders').select('*').eq('id',id).maybeSingle();
+        if(error)throw error;
+        setFolder(data ? mapGalleryFolder(data) : null);
+        setImages((data?.images || []).map(i=>i.imageUrl));
+      }catch{setFolder(null);setImages([]);}finally{setLoading(false);}
     };
     fetchGallery();
   }, [id]);

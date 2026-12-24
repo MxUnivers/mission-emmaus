@@ -1,0 +1,18 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
+import { apiFetch,setToken } from '../../lib/api';
+export default function Account(){
+  const {user,refreshRole}=useAuth();const [message,setMessage]=useState('');
+  const [name,setName]=useState(user?.name || ''),[notify,setNotify]=useState(user?.emailNotifications !== false);
+  const [currentPassword,setCurrent]=useState(''),[password,setPassword]=useState('');
+  if(!user)return <section className="p-8"><Link to="/login">Connectez-vous</Link></section>;
+  async function save(e){e.preventDefault();try{await apiFetch('/api/account/me',{method:'PATCH',body:{name,emailNotifications:notify}});await refreshRole();setMessage('Profil enregistré.');}catch(e){setMessage(e.message);}}
+  async function change(e){e.preventDefault();try{const r=await apiFetch('/api/account/password',{method:'POST',body:{currentPassword,password}});setToken(r.token);setCurrent('');setPassword('');setMessage('Mot de passe modifié.');}catch(e){setMessage(e.message);}}
+  return <section className="max-w-lg mx-auto p-8 space-y-4"><h1 className="text-2xl font-bold">Mon compte</h1><p>{user.email}</p>{message && <p role="status">{message}</p>}
+    <form onSubmit={save} className="space-y-2"><label className="block">Nom<input className="border p-2 w-full" value={name} onChange={e=>setName(e.target.value)}/></label>
+    <label><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/> Recevoir les notifications administratives</label><button className="block bg-amber-500 px-4 py-2">Enregistrer</button></form>
+    <form onSubmit={change} className="space-y-2">{[[currentPassword,setCurrent,'Mot de passe actuel'],[password,setPassword,'Nouveau mot de passe']].map(([v,set,label])=><label className="block" key={label}>{label}<input className="border p-2 w-full" type="password" required value={v} onChange={e=>set(e.target.value)}/></label>)}<button className="bg-amber-500 px-4 py-2">Modifier le mot de passe</button></form>
+  </section>;
+}
+
