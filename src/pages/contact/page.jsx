@@ -1,6 +1,7 @@
 import SocialLinks from '../../components/SocialLinks';
 import { contactValues } from '../../config/settings';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { dataClient } from '../../lib/dataClient';
@@ -90,7 +91,7 @@ function Contact() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['contact.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20welcoming%20church%20reception%20area%2C%20friendly%20people%20greeting%20visitors%2C%20modern%20church%20interior%20with%20warm%20golden%20lighting%2C%20hospitality%20desk%2C%20amber%20and%20inviting%20atmosphere%2C%20professional%20photography&width=1400&height=500&seq=contact-hero-1&orientation=landscape"}
           alt="Contact"
@@ -107,6 +108,7 @@ function Contact() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['contact.hero']?.subtitle || t('contact.subtitle')}
           </p>
+            <PageActions block={blocks['contact.hero']} dark/>
         </div>
       </section>
 
@@ -124,6 +126,8 @@ function Contact() {
                   {t('contact.info')}
                 </h2>
                 {blocks['contact.info']?.subtitle && <p className="text-gray-600 mb-4">{blocks['contact.info'].subtitle}</p>}
+                {blocks['contact.info']?.content && <p className="text-gray-600 mb-4">{blocks['contact.info'].content}</p>}
+                <PageActions block={blocks['contact.info']}/>
                 <div className="space-y-6">
                   {contactValues(siteSettings.addresses,siteSettings.address).map(address=><div key={address} className="flex gap-4 items-start">
                     <i className="ri-map-pin-line text-amber-600 text-xl"/><div><h3 className="font-semibold">{t('common.address')}</h3><p className="text-sm text-gray-600">{address}</p></div>
@@ -148,6 +152,7 @@ function Contact() {
                       href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(siteSettings.address)}>{t('common.googleMaps')}</a>}
                   </div>}
                 </div>
+                <PageActions block={blocks['contact.map']}/>
               </div>
 
               {/* Form */}

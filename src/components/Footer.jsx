@@ -1,6 +1,7 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { siteSettings, contactValues } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
+import PageActions from './PageActions';
 
 export default function Footer() {
   const navigate=useNavigate();
@@ -53,6 +54,7 @@ export default function Footer() {
             </p>
             {siteSettings.footerAbout && blocks['footer.about']?.content && siteSettings.footerAbout!==blocks['footer.about'].content &&
               <p className="text-sm opacity-80">{siteSettings.footerAbout}</p>}
+            <PageActions block={blocks['footer.about']} dark/>
             <div className="flex gap-3">
               {['x','tiktok'].filter(k=>siteSettings.social[k]).map(k=><a key={k} href={siteSettings.social[k]} target="_blank" rel="noopener noreferrer" className="text-sm underline">{k}</a>)}
               {siteSettings.social.facebook && (

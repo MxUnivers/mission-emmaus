@@ -70,6 +70,9 @@ try {
   await dialog.waitFor();
   await dialog.getByRole('button',{name:'EN',exact:true}).click();
   await dialog.getByLabel('title (en)',{exact:true}).fill('About our church');
+  await dialog.getByRole('button',{name:'FR',exact:true}).click();
+  await dialog.getByLabel('ctaLabel (fr)',{exact:true}).fill('Écrire à la mission');
+  await dialog.getByLabel('ctaLink',{exact:true}).fill('/contact');
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
@@ -120,6 +123,11 @@ try {
   await page.goto(url+'/about');
   await page.getByRole('heading',{name:/À propos|Emmaüs/}).first().waitFor();
   await page.getByRole('button',{name:'Accueil personnalisé',exact:true}).first().waitFor();
+  const action=page.getByRole('link',{name:'Écrire à la mission'});
+  await action.waitFor();
+  assert.equal(await action.getAttribute('href'),'/contact');
+  await action.click();
+  await page.waitForURL('**/contact');
   assert.deepEqual(errors,[]);
   console.log('Interface vérifiée sur Chrome, en mobile et sur ordinateur.');
 } catch(error) {

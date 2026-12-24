@@ -2,6 +2,7 @@ import Pagination from '../../components/Pagination';
 import { useState } from 'react';
 import RegistrationModal from '../../components/RegistrationModal';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
@@ -35,7 +36,7 @@ function Programs() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['programs.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20interior%20with%20warm%20lighting%2C%20worship%20service%20atmosphere%2C%20people%20sitting%20in%20elegant%20pews%2C%20golden%20ambient%20light%2C%20spiritual%20and%20peaceful%20mood%2C%20amber%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=programs-hero-1&orientation=landscape"}
           alt="Programmes"
@@ -52,6 +53,7 @@ function Programs() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['programs.hero']?.subtitle || t('programs.subtitle')}
           </p>
+            <PageActions block={blocks['programs.hero']} dark/>
         </div>
       </section>
 
@@ -158,20 +160,9 @@ function Programs() {
           <p className="text-white/80 text-sm md:text-base max-w-xl mx-auto mb-8">
             {t('programs.ctaSubtitle')}
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => handleNav('/contact')}
-              className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-            >
-              {t('common.contactUs')}
-            </button>
-            <button
-              onClick={() => handleNav('/events')}
-              className="px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-full font-medium transition-all border border-white/30 whitespace-nowrap"
-            >
-              {t('common.seeEvents')}
-            </button>
-          </div>
+          <PageActions block={blocks['programs.cta']} dark fallback={[
+            {label:t('common.contactUs'),url:'/contact'},{label:t('common.seeEvents'),url:'/events'}
+          ]}/>
         </div>
       </section>
       <Pagination page={page} setPage={setPage} total={total} loading={loading}/>

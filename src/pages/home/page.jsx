@@ -1,4 +1,5 @@
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
@@ -122,20 +123,9 @@ function Home() {
               {t('hero.verseRef')}
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
-            <button
-              onClick={() => handleNav(blocks['home.hero']?.ctaLink || '/contact')}
-              className="px-6 md:px-8 py-3 md:py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-            >
-              {t('hero.ctaPrimary')}
-            </button>
-            <button
-              onClick={() => handleNav(blocks['home.hero']?.ctaLink2 || '/about')}
-              className="px-6 md:px-8 py-3 md:py-4 bg-white/20 hover:bg-white/30 text-white rounded-full font-medium transition-all backdrop-blur-sm border border-white/30 whitespace-nowrap"
-            >
-              {t('hero.ctaSecondary')}
-            </button>
-          </div>
+          <PageActions block={blocks['home.hero']} dark fallback={[
+            {label:t('hero.ctaPrimary'),url:'/contact'},{label:t('hero.ctaSecondary'),url:'/about'}
+          ]}/>
         </div>
       </section>
 
@@ -571,20 +561,9 @@ function Home() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto mb-8">
             {blocks['home.cta']?.content || siteSettings.mission}
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => handleNav(blocks['home.cta']?.ctaLink || '/contact')}
-              className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-            >
-              {blocks['home.cta']?.ctaLabel || t('common.contactUs')}
-            </button>
-            <button
-              onClick={() => handleNav('/programs')}
-              className="px-8 py-4 bg-white/10 hover:bg-white/20 text-white rounded-full font-medium transition-all border border-white/30 whitespace-nowrap"
-            >
-              {t('common.discover')}
-            </button>
-          </div>
+          <PageActions block={blocks['home.cta']} dark fallback={[
+            {label:t('common.contactUs'),url:'/contact'},{label:t('common.discover'),url:'/programs'}
+          ]}/>
         </div>
       </section>
       <PageExtras page="home" />

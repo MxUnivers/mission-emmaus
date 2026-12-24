@@ -1,5 +1,6 @@
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
@@ -39,7 +40,7 @@ function Events() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['events.hero']?.image || "https://readdy.ai/api/search-image?query=Colorful%20church%20event%20celebration%2C%20people%20gathering%20for%20Christian%20conference%2C%20warm%20festive%20lighting%2C%20decorated%20venue%2C%20joyful%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=events-hero-1&orientation=landscape"}
           alt="Événements"
@@ -56,6 +57,7 @@ function Events() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['events.hero']?.subtitle || t('events.subtitle')}
           </p>
+            <PageActions block={blocks['events.hero']} dark/>
         </div>
       </section>
 

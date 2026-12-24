@@ -2,6 +2,7 @@ import Pagination from '../../components/Pagination';
 import { useState } from 'react';
 import RegistrationModal from '../../components/RegistrationModal';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
@@ -24,7 +25,7 @@ function Communities() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['communities.hero']?.image || "https://readdy.ai/api/search-image?query=Diverse%20group%20of%20people%20in%20a%20modern%20church%20community%20gathering%2C%20warm%20golden%20lighting%2C%20smiling%20faces%2C%20fellowship%20and%20friendship%2C%20casual%20elegant%20attire%2C%20amber%20and%20warm%20tones%2C%20professional%20photography%2C%20shallow%20depth%20of%20field&width=1400&height=500&seq=communities-hero-1&orientation=landscape"}
           alt="Communautés"
@@ -41,6 +42,7 @@ function Communities() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['communities.hero']?.subtitle || t('communities.subtitle')}
           </p>
+            <PageActions block={blocks['communities.hero']} dark/>
         </div>
       </section>
 
@@ -51,6 +53,7 @@ function Communities() {
             <p className="text-gray-600 text-sm md:text-base leading-relaxed">
               {t('communities.intro')}
             </p>
+            <PageActions block={blocks['communities.intro']}/>
           </div>
         </div>
       </section>
@@ -111,17 +114,12 @@ function Communities() {
             className="text-2xl md:text-3xl font-bold text-white mb-4"
             style={{ fontFamily: 'Playfair Display, serif' }}
           >
-            {t('communities.notFound')}
+            {blocks['communities.cta']?.title || t('communities.notFound')}
           </h2>
           <p className="text-white/80 text-sm md:text-base max-w-xl mx-auto mb-8">
-            {t('communities.notFoundDesc')}
+            {blocks['communities.cta']?.content || t('communities.notFoundDesc')}
           </p>
-          <button
-            onClick={() => handleNav('/contact')}
-            className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-          >
-            {t('common.contactUs')}
-          </button>
+          <PageActions block={blocks['communities.cta']} dark fallback={[{label:t('common.contactUs'),url:'/contact'}]}/>
         </div>
       </section>
       <Pagination page={page} setPage={setPage} total={total} loading={loading}/>

@@ -1,5 +1,6 @@
 import SocialLinks from '../../components/SocialLinks';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { siteSettings } from '../../config/settings';
@@ -57,7 +58,7 @@ function About() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['about.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20golden%20light%20streaming%20through%20stained%20glass%20windows%20in%20a%20modern%20church%20interior%2C%20people%20worshipping%20with%20raised%20hands%2C%20soft%20bokeh%2C%20spiritual%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20wide%20angle%20shot%2C%20professional%20photography&width=1400&height=500&seq=about-hero-1&orientation=landscape"}
           alt="About Emmaus"
@@ -74,6 +75,7 @@ function About() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['about.hero']?.subtitle || t('about.subtitle')}
           </p>
+            <PageActions block={blocks['about.hero']} dark/>
         </div>
       </section>
 
@@ -129,6 +131,7 @@ function About() {
                 <p className="text-gray-600 text-sm leading-relaxed">
                   {t('about.historyText3')}
                 </p>
+                <PageActions block={blocks['about.history']}/>
               </div>
             </div>
           </div>
@@ -153,6 +156,7 @@ function About() {
               <p className="text-gray-600 text-sm leading-relaxed">
                 {blocks['about.vision']?.content || siteSettings.vision}
               </p>
+              <PageActions block={blocks['about.vision']}/>
             </div>
             {/* Mission */}
             <div className="bg-white rounded-2xl p-6 md:p-8 border border-gray-100">
@@ -168,6 +172,7 @@ function About() {
               <p className="text-gray-600 text-sm leading-relaxed">
                 {blocks['about.mission']?.content || siteSettings.mission}
               </p>
+              <PageActions block={blocks['about.mission']}/>
             </div>
           </div>
         </div>
@@ -201,6 +206,7 @@ function About() {
                   <p className="text-gray-500 text-xs leading-relaxed">
                     {blocks['about.values.'+value.key]?.content || t(`about.valuesList.${value.key}.desc`)}
                   </p>
+                  <PageActions block={blocks['about.values.'+value.key]}/>
                 </div>
               ))}
             </div>
@@ -244,6 +250,7 @@ function About() {
                   {t('about.pastorBio3')}
                 </p>
                 <div className="mt-6"><SocialLinks/></div>
+                <PageActions block={blocks['about.pastor']}/>
               </div>
             </div>
           </div>
@@ -279,12 +286,7 @@ function About() {
               ))}
             </div>
             <div className="mt-10 text-center">
-              <button
-                onClick={() => handleNav('/contact')}
-                className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-              >
-                {t('about.joinMission')}
-              </button>
+              <PageActions block={blocks['about.goals']} dark fallback={[{label:t('about.joinMission'),url:'/contact'}]}/>
             </div>
           </div>
         </div>

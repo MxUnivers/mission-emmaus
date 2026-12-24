@@ -1,5 +1,7 @@
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
+import PageActions from '../../components/PageActions';
+import { siteSettings } from '../../config/settings';
 import ReactPlayer from '../../components/VideoPlayer';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -41,7 +43,7 @@ function Videos() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative h-[320px] md:h-[420px] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
         <img
           src={blocks['videos.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20video%20recording%20studio%2C%20professional%20camera%20setup%2C%20warm%20ambient%20lighting%2C%20Christian%20worship%20video%20production%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%2C%20media%20ministry%20atmosphere&width=1400&height=500&seq=videos-hero-1&orientation=landscape"}
           alt="Vidéos"
@@ -58,6 +60,7 @@ function Videos() {
           <p className="text-white/80 text-sm md:text-base max-w-2xl mx-auto">
             {blocks['videos.hero']?.subtitle || t('videos.subtitle')}
           </p>
+            <PageActions block={blocks['videos.hero']} dark/>
         </div>
       </section>
 
@@ -155,15 +158,7 @@ function Videos() {
           <p className="text-gray-600 text-sm md:text-base max-w-xl mx-auto mb-8">
             {t('videos.subscribeDesc')}
           </p>
-          <a
-            href="https://youtube.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-red-600 hover:bg-red-700 text-white rounded-full font-medium transition-all transform hover:scale-105 whitespace-nowrap"
-          >
-            <i className="ri-youtube-fill text-xl"></i>
-            YouTube
-          </a>
+          <PageActions block={blocks['videos.subscribe']} fallback={[{label:'YouTube',url:siteSettings.social.youtube}]}/>
         </div>
       </section>
       <Pagination page={page} setPage={setPage} total={total} loading={loading}/>
