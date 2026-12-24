@@ -13,13 +13,17 @@ const TRANS = ['tagline', 'footerText', 'slogan'];
 router.get(
   '/',
   asyncHandler(async (req, res) => {
+    if(req.lang==='raw') { return auth(req,res,()=>requireRole('admin','editor')(req,res,()=>readSettings(req,res))); }
+    return readSettings(req,res);
+  })
+);
+async function readSettings(req,res) {
     let doc = await SiteSettings.findOne().lean();
     if (!doc) doc = await SiteSettings.create({});
     // L'adresse e-mail est réservée au traitement interne et ne doit jamais être publiée.
     if (req.lang !== 'raw') delete doc.email;
     sendLocalized(res, doc, req);
-  })
-);
+}
 
 // PUT /api/settings — admin/éditeur (singleton : crée si absent)
 // Les liens sociaux sont normalisés (https:// auto) et validés ; vide = masqué côté public.
@@ -42,6 +46,7 @@ router.put(
     if ('whatsapp' in body && !isValidPhone(body.whatsapp)) {
       return res.status(400).json({ message: 'Numéro WhatsApp invalide' });
     }
+    if(Array.isArray(body.whatsappNumbers) && body.whatsappNumbers.some(n=>!isValidPhone(n))) return res.status(400).json({message:'Numéro WhatsApp invalide.'});
     if (Array.isArray(body.phones) && body.phones.some((phone) => !isValidPhone(phone))) {
       return res.status(400).json({ message: 'Un numéro de téléphone est invalide' });
     }

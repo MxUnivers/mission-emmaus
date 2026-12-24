@@ -1,3 +1,4 @@
+import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { User } from '../models/User.js';
@@ -15,12 +16,13 @@ function check(req, res, next) {
 // POST /api/auth/register — crée un compte visiteur (le premier compte devient admin via seed)
 router.post(
   '/register',
-  [body('email').isEmail(), body('password').isLength({ min: 6 }), check],
+  [body('email').isEmail(), body('password').isLength({ min: 8, max:72 }).custom(v=>Buffer.byteLength(v)<=72), check],
   asyncHandler(async (req, res) => {
     const { name = '', firstName = '', lastName = '', phone = '', country = '', dialCode = '', email, password } = req.body;
     const exists = await User.findOne({ email: email.toLowerCase() });
     if (exists) return res.status(409).json({ message: 'Email déjà utilisé' });
     const user = await User.create({ name: name || `${firstName} ${lastName}`.trim(), firstName, lastName, phone, country, dialCode, email: email.toLowerCase(), password, role: 'visitor' });
+    await NewsletterSubscriber.updateOne({email:user.email},{$set:{user:user._id}}).catch(e=>console.error('Association newsletter :',e.message));
     const token = signToken(user);
     res.status(201).json({ token, user: user.toSafeJSON() });
   })
@@ -56,6 +58,7 @@ router.post(
   auth,
   requireRole('admin'),
   asyncHandler(async (req, res) => {
+    if(req.user.role!=='superadmin') return res.status(403).json({message:'Accès refusé.'});
     const { userId, role } = req.body;
     if (!['superadmin', 'admin', 'support', 'editor', 'visitor'].includes(role)) {
       return res.status(400).json({ message: 'Rôle invalide' });

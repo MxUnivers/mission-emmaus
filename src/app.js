@@ -1,3 +1,8 @@
+import notificationsRoutes from './routes/notifications.js';
+import newsletterRoutes from './routes/newsletter.js';
+import accountRoutes from './routes/account.js';
+import { invalidateCache, cached } from './services/redis.js';
+import uploadsRoutes from './routes/uploads.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -21,38 +26,66 @@ import communityRegistrationsRoutes from './routes/communityRegistrations.js';
 import appointmentsRoutes from './routes/appointments.js';
 import commentsRoutes from './routes/comments.js';
 
-const requestBuckets = new Map();
-function publicRateLimit(req, res, next) {
-  if (!['POST'].includes(req.method) || req.path.startsWith('/auth')) return next();
-  const key = req.ip || 'unknown';
-  const now = Date.now();
-  const bucket = requestBuckets.get(key) || { start: now, count: 0 };
-  if (now - bucket.start > 60_000) {
-    bucket.start = now;
-    bucket.count = 0;
+const requestBuckets=new Map(), authBuckets=new Map();
+function limited(req,res,next,buckets,max,windowMs) {
+  const now=Date.now(),key=req.ip || 'unknown';
+  let bucket=buckets.get(key);
+  if(!bucket || now-bucket.start>=windowMs) {
+    if(buckets.size>=10000)for(const [k,v] of buckets){if(now-v.start>=windowMs)buckets.delete(k);}
+    if(buckets.size>=10000)return res.status(429).json({message:'Trop de requêtes.'});
+    bucket={start:now,count:0};buckets.set(key,bucket);
   }
-  bucket.count += 1;
-  requestBuckets.set(key, bucket);
-  if (bucket.count > 30) return res.status(429).json({ message: 'Trop de requêtes, réessayez dans une minute.' });
+  if(++bucket.count>max)return res.status(429).json({message:'Trop de requêtes, réessayez plus tard.'});
   next();
+}
+function publicRateLimit(req,res,next) {
+  if(req.method!=='POST' || req.path.startsWith('/api/auth/'))return next();
+  return limited(req,res,next,requestBuckets,30,60000);
+}
+function authRateLimit(req,res,next) {
+  if(req.method!=='POST' || !['/login','/register'].includes(req.path))return next();
+  return limited(req,res,next,authBuckets,10,15*60000);
 }
 
 export function createApp() {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.frontendUrl?.split(',') || '*', credentials: true }));
+  app.use(cors({ origin: env.frontendUrl?.split(',').map(s=>s.trim()) || '*', credentials: true }));
   app.use(express.json({ limit: '200kb' }));
   app.use(morgan('dev'));
   app.use(publicRateLimit);
   app.use(resolveLang);
+  app.use((req,res,next)=>{
+    const json=res.json.bind(res);
+    if(['POST','PUT','PATCH','DELETE'].includes(req.method)) {
+      res.json=(body)=>{
+        if(res.statusCode<400) return invalidateCache().then(()=>json(body));
+        return json(body);
+      };
+      return next();
+    }
+    const publicPaths=['/api/pages','/api/settings','/api/events','/api/programs','/api/communities','/api/videos','/api/gallery/folders'];
+    if(req.method!=='GET'||req.headers.authorization||!publicPaths.includes(req.path)) return next();
+    cached(req.originalUrl+':'+req.lang,()=>new Promise(resolve=>{
+      res.json=(body)=>{resolve({body,status:res.statusCode});return res;};
+      next();
+    })).then(({body,status})=>{res.json=json;res.status(status).json(body);}).catch(next);
+  });
 
+  app.get('/api/ready', (_req,res)=>{
+    const ready=Array.isArray(app.locals.missingCollections) && app.locals.missingCollections.length===0;
+    res.status(ready?200:503).json({ready});
+  });
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.get('/api/langs', (_req, res) =>
     res.json({ langs: ['fr', 'en', 'de', 'zh', 'es', 'it', 'pt'], default: 'fr' })
   );
 
-  app.use('/api/auth', authRoutes);
+  app.use('/api/auth', authRateLimit, authRoutes);
+  app.use('/api/account', accountRoutes);
+  app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/newsletter', newsletterRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/members', membersRoutes);
   app.use('/api/messages', messagesRoutes);
@@ -63,6 +96,7 @@ export function createApp() {
   app.use('/api/pages', pagesRoutes);
   app.use('/api/translations', translationsRoutes);
   app.use('/api/gallery', galleryRoutes);
+  app.use('/api/uploads', uploadsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   // reorder AVANT le CRUD pour éviter tout conflit de route
   app.use('/api/testimonials', testimonialsExtra);

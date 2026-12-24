@@ -13,18 +13,22 @@
     "audit:media": "node src/seed/audit-media.js",
     "check-links": "node src/seed/check-links.js",
     "refresh-dates": "node src/seed/refresh-dates.js",
-    "refresh-media": "node src/seed/refresh-media.js"
+    "refresh-media": "node src/seed/refresh-media.js",
+    "test": "node --import ./test/setup.js --test test/*.test.js",
+    "seed:existing": "node src/seed/seed-existing.js",
+    "db:prepare": "node src/seed/prepare-db.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.21.2",
+    "express": "^5.3.0",
     "express-validator": "^7.2.1",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.5",
-    "morgan": "^1.10.0"
-  },
-  "devDependencies": {}
+    "mongoose": "^9.13.6",
+    "morgan": "^1.10.0",
+    "nodemailer": "^11.1.0",
+    "redis": "^6.4.0"
+  }
 }

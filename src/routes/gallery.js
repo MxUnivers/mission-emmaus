@@ -1,6 +1,10 @@
+import { announce } from '../services/live.js';
+import { privateCache } from '../middleware/privateCache.js';
+import { dispatchPending } from '../services/mail.js';
 import { Router } from 'express';
+import { Event } from '../models/Event.js';
 import { GalleryFolder, GalleryImage } from '../models/Gallery.js';
-import { auth, requireRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -13,9 +17,13 @@ const TRANS_IMAGE = ['caption'];
 // GET /api/gallery/folders — PUBLIC, inclut photoCount
 router.get(
   '/folders',
+  optionalAuth,
+  privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);
     const filter = {};
+    if(!isManagementRole(req.user?.role)) filter.isPublished=true;
+    if (req.query.event) filter.event = req.query.event;
     if (req.query.published === 'true') filter.isPublished = true;
     if (req.query.search) filter['name.fr'] = { $regex: req.query.search, $options: 'i' };
     const [folders, total] = await Promise.all([
@@ -34,9 +42,11 @@ router.get(
 
 router.get(
   '/folders/:id',
+  optionalAuth,
+  privateCache,
   asyncHandler(async (req, res) => {
     const folder = await GalleryFolder.findById(req.params.id).lean();
-    if (!folder) return res.status(404).json({ message: 'Dossier introuvable' });
+    if (!folder || (!folder.isPublished && !isManagementRole(req.user?.role))) return res.status(404).json({ message: 'Dossier introuvable' });
     const [images, photoCount] = await Promise.all([
       GalleryImage.find({ folder: folder._id }).sort({ order: 1, createdAt: 1 }).lean(),
       GalleryImage.countDocuments({ folder: folder._id }),
@@ -52,6 +62,7 @@ router.post(
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
     const doc = await GalleryFolder.create(normalizeBody(req.body, TRANS_FOLDER));
+    // La notification est envoyée à l’ajout de la première photo.
     sendLocalized(res, doc, req, 201);
   })
 );
@@ -61,11 +72,16 @@ router.put(
   auth,
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
+    const previous=await GalleryFolder.findById(req.params.id).lean();
     const doc = await GalleryFolder.findByIdAndUpdate(req.params.id, normalizeBody(req.body, TRANS_FOLDER), {
       new: true,
       runValidators: true,
     });
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
+    if(previous && !previous.isPublished && doc.isPublished){
+      await GalleryImage.updateMany({folder:doc._id},{$set:{publishedAt:new Date(),notificationPending:true}});
+      announce('gallery',doc._id);await dispatchPending().catch(e=>console.error(e.message));
+    }
     sendLocalized(res, doc, req);
   })
 );
@@ -87,10 +103,13 @@ router.delete(
 // GET /api/gallery/images?folder=<id>
 router.get(
   '/images',
+  optionalAuth,
+  privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);
     const filter = {};
     if (req.query.folder) filter.folder = req.query.folder;
+    if(!isManagementRole(req.user?.role)){const ids=await GalleryFolder.find({isPublished:true}).distinct('_id');filter.folder=req.query.folder ? {$in:ids.filter(id=>String(id)===String(req.query.folder))} : {$in:ids};}
     const [items, total] = await Promise.all([
       GalleryImage.find(filter).sort({ order: 1, createdAt: 1 }).skip(skip).limit(limit).populate('folder').lean(),
       GalleryImage.countDocuments(filter),
@@ -104,7 +123,24 @@ router.post(
   auth,
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
-    const doc = await GalleryImage.create(normalizeBody(req.body, TRANS_IMAGE));
+    const folder = req.body.folder;
+    if (!folder || typeof req.body.imageUrl !== 'string' || !/^https?:\/\//i.test(req.body.imageUrl)) {
+      return res.status(400).json({message:'Galerie et URL de photo valides requises.'});
+    }
+    const existing = await GalleryImage.countDocuments({folder});
+    await GalleryFolder.updateOne({_id:folder,imageCount:{$exists:false}}, {$set:{imageCount:existing}});
+    const reserved = await GalleryFolder.findOneAndUpdate({_id:folder,imageCount:{$lt:10}}, {$inc:{imageCount:1}}, {new:true});
+    if (!reserved) return res.status(409).json({message:'Galerie introuvable ou limite de 10 photos atteinte.'});
+    let doc;
+    try {
+      doc = await GalleryImage.create({...normalizeBody(req.body, TRANS_IMAGE),folder,notificationPending:true,publishedAt:reserved.isPublished?new Date():null});
+    } catch (error) {
+      await GalleryFolder.updateOne({_id:folder}, {$inc:{imageCount:-1}});
+      throw error;
+    }
+
+    if(reserved.isPublished) announce('gallery',folder);
+    await dispatchPending().catch(e=>console.error(e.message));
     sendLocalized(res, doc, req, 201);
   })
 );
@@ -114,7 +150,7 @@ router.put(
   auth,
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
-    const doc = await GalleryImage.findByIdAndUpdate(req.params.id, normalizeBody(req.body, TRANS_IMAGE), {
+    const doc = await GalleryImage.findByIdAndUpdate(req.params.id, normalizeBody(Object.fromEntries(Object.entries(req.body).filter(([key]) => key !== 'folder')), TRANS_IMAGE), {
       new: true,
       runValidators: true,
     });
@@ -130,6 +166,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     const doc = await GalleryImage.findByIdAndDelete(req.params.id);
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
+    await GalleryFolder.updateOne({_id:doc.folder,imageCount:{$gt:0}}, {$inc:{imageCount:-1}});
     res.json({ message: 'Supprimé' });
   })
 );

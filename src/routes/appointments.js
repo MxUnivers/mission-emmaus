@@ -16,7 +16,7 @@ const check = (req, res, next) => {
 router.post('/', [body('program').isMongoId(), body('firstName').trim().notEmpty(), body('lastName').trim().notEmpty(), body('requestedAt').isISO8601(), check], asyncHandler(async (req, res) => {
   const program = await Program.findOne({ _id: req.body.program, isDeleted: false, appointmentEnabled: true });
   if (!program) return res.status(404).json({ message: 'Programme indisponible pour un rendez-vous' });
-  const appointment = await ProgramAppointment.create(req.body);
+  const appointment = await ProgramAppointment.create(Object.fromEntries(['program','firstName','lastName','dialCode','phone','email','requestedAt','note'].filter(k=>k in req.body).map(k=>[k,req.body[k]])));
   res.status(201).json({ message: 'Rendez-vous demandé', id: appointment._id });
 }));
 

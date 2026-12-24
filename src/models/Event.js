@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 import { requiredLocalizedString, optionalLocalizedString } from './helpers/i18n.js';
 
@@ -17,6 +18,9 @@ const eventSchema = new mongoose.Schema(
     startTime: { type: String, default: '' }, // HH:mm
     endTime: { type: String, default: '' },
     category: { type: String, default: 'culte', trim: true },
+    publishedAt: { type: Date, default: null },
+    notificationPending: {type:Boolean,default:false,select:false},
+    notifiedAt: {type:Date,default:null,select:false},
     isPublished: { type: Boolean, default: true },
   },
   { timestamps: true }

@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 
 const communityRegistrationSchema = new mongoose.Schema(

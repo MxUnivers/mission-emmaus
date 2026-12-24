@@ -1,5 +1,8 @@
+import { announce } from '../services/live.js';
+import { privateCache } from '../middleware/privateCache.js';
+import { dispatchPending } from '../services/mail.js';
 import { Router } from 'express';
-import { auth, requireRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -17,21 +20,25 @@ export function makeCrud({
   populate = null,
   dateField = null, // ex 'date' : active ?upcoming=true / ?past=true (priorité d'affichage)
   softDeleteField = null,
+  notificationType = null,
 }) {
   const r = Router();
 
   r.get(
     '/',
+    optionalAuth,
+    privateCache,
     asyncHandler(async (req, res) => {
       const { page, limit, skip } = getPagination(req);
       const filter = {};
+      if(publishedField && !isManagementRole(req.user?.role)) filter[publishedField]=true;
       if (softDeleteField) {
         // Les contenus archivés ne sont jamais exposés à une lecture publique.
         // Un écran admin peut demander includeDeleted après authentification.
-        const wantsDeleted = req.query.includeDeleted === 'true' && req.headers.authorization;
+        const wantsDeleted = req.query.includeDeleted === 'true' && isManagementRole(req.user?.role);
         filter[softDeleteField] = wantsDeleted ? { $in: [true, false] } : false;
       }
-      if (publishedField && req.query.published !== undefined) {
+      if (publishedField && isManagementRole(req.user?.role) && req.query.published !== undefined) {
         filter[publishedField] = req.query.published === 'true';
       } else if (publishedField && !req.user) {
         // Lecture publique : par défaut on peut tout renvoyer, le front filtre.
@@ -42,11 +49,7 @@ export function makeCrud({
         const s = String(req.query.search);
         filter.$or = searchFields.map((f) => ({ [f]: { $regex: s, $options: 'i' } }));
       }
-      // Filtres génériques directs (?category=, ?status=, ?folder=...)
-      for (const [k, v] of Object.entries(req.query)) {
-        if (['page', 'limit', 'search', 'lang', 'sort', 'published', 'upcoming', 'past'].includes(k)) continue;
-        if (v !== '' && v !== undefined) filter[k] = v;
-      }
+      for(const k of ['category','status']) if(typeof req.query[k]==='string') filter[k]=req.query[k];
       // Priorité d'affichage par date : ?upcoming=true (date >= aujourd'hui) / ?past=true
       if (dateField && (req.query.upcoming === 'true' || req.query.past === 'true')) {
         const startOfToday = new Date();
@@ -70,11 +73,13 @@ export function makeCrud({
 
   r.get(
     '/:id',
+    optionalAuth,
+    privateCache,
     asyncHandler(async (req, res) => {
       let q = model.findById(req.params.id);
       if (populate) q = q.populate(populate);
       const doc = await q.lean();
-      if (!doc) return res.status(404).json({ message: 'Introuvable' });
+      if (!doc || (!isManagementRole(req.user?.role) && (doc.isDeleted || (publishedField && !doc[publishedField])))) return res.status(404).json({ message: 'Introuvable' });
       sendLocalized(res, doc, req);
     })
   );
@@ -84,17 +89,24 @@ export function makeCrud({
     auth,
     requireRole('admin', 'editor'),
     asyncHandler(async (req, res) => {
-      const doc = await model.create(normalizeBody(req.body, translatable));
+      const body=normalizeBody(req.body, translatable);
+      if(notificationType) {body.notificationPending=body.isPublished!==false;body.publishedAt=body.isPublished!==false?new Date():null;}
+      const doc = await model.create(body);
+      if(notificationType && doc.isPublished) {announce(notificationType,doc._id);await dispatchPending().catch(e=>console.error(e.message));}
       sendLocalized(res, doc, req, 201);
     })
   );
 
   const update = asyncHandler(async (req, res) => {
-    const doc = await model.findByIdAndUpdate(req.params.id, normalizeBody(req.body, translatable), {
+    const previous = notificationType ? await model.findById(req.params.id).lean() : null;
+    const body=normalizeBody(req.body, translatable);
+    if(notificationType && previous && !previous.isPublished && body.isPublished===true) {body.notificationPending=true;body.publishedAt=new Date();}
+    const doc = await model.findByIdAndUpdate(req.params.id, body, {
       new: true,
       runValidators: true,
     });
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
+    if(notificationType && previous && !previous.isPublished && doc.isPublished) {announce(notificationType,doc._id);await dispatchPending().catch(e=>console.error(e.message));}
     sendLocalized(res, doc, req);
   });
   r.put('/:id', auth, requireRole('admin', 'editor'), update);

@@ -1,3 +1,4 @@
+import { enqueue } from '../services/mail.js';
 import { Router } from 'express';
 import { User } from '../models/User.js';
 import { auth, requireRole } from '../middleware/auth.js';
@@ -33,31 +34,24 @@ router.get('/', asyncHandler(async (req, res) => {
 
 router.patch('/:id/status', asyncHandler(async (req, res) => {
   if (typeof req.body.isActive !== 'boolean') return res.status(400).json({ message: 'isActive est requis' });
-  const item = await User.findOneAndUpdate(
-    { _id: req.params.id, role: 'visitor' },
-    { isActive: req.body.isActive },
-    { new: true }
-  );
+  const target=await User.findOne({_id:req.params.id,role:'visitor'});
+  if(!target)return res.status(404).json({message:'Membre introuvable'});
+  target.isActive=req.body.isActive;
+  if(!target.isActive)target.tokenVersion=(target.tokenVersion || 0)+1;
+  await target.save();
+  const item=target;
   if (!item) return res.status(404).json({ message: 'Membre introuvable' });
   res.json(item.toSafeJSON());
 }));
 
 router.post('/broadcast', requireRole('superadmin', 'admin'), asyncHandler(async (req, res) => {
-  const { memberIds = [], subject, html } = req.body;
-  if (!subject || !html || !Array.isArray(memberIds) || memberIds.length === 0) {
-    return res.status(400).json({ message: 'Sélectionnez des membres et renseignez le message' });
+  const {memberIds,subject,text}=req.body;
+  if(!Array.isArray(memberIds) || !memberIds.length || typeof subject!=='string' || !subject.trim() || subject.length>200 || typeof text!=='string' || !text.trim() || text.length>20000) {
+    return res.status(400).json({message:'Sélection, objet et message requis.'});
   }
-  const members = await User.find({ _id: { $in: memberIds }, role: 'visitor', isActive: true }).select('email').lean();
-  if (!process.env.RESEND_API_KEY) {
-    return res.status(503).json({ message: 'Service e-mail non configuré. Ajoutez RESEND_API_KEY dans le serveur.' });
-  }
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.MAIL_FROM || 'notifications@mission-emmaus.org', to: members.map((m) => m.email), subject, html }),
-  });
-  if (!response.ok) return res.status(502).json({ message: 'Le service e-mail a refusé l’envoi' });
-  res.json({ sent: members.length });
+  const members=await User.find({_id:{$in:memberIds},role:'visitor',isActive:true,emailNotifications:{$ne:false}}).select('email').lean();
+  for(const member of members)await enqueue({to:member.email,user:member._id,kind:'member',subject,text});
+  res.status(202).json({queued:members.length});
 }));
 
 export default router;

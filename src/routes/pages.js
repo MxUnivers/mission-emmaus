@@ -1,6 +1,7 @@
+import { privateCache } from '../middleware/privateCache.js';
 import { Router } from 'express';
 import { PageContent } from '../models/PageContent.js';
-import { auth, requireRole } from '../middleware/auth.js';
+import { auth, requireRole, optionalAuth, isManagementRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination, paginated, sendLocalized, normalizeBody } from '../utils/http.js';
 
@@ -10,9 +11,13 @@ const TRANS = ['title', 'subtitle', 'content', 'content2', 'content3', 'ctaLabel
 // GET /api/pages?page=about — PUBLIC, ?lang=fr résout les traductions
 router.get(
   '/',
+  optionalAuth,
+  privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);
+    if(req.lang==='raw' && !isManagementRole(req.user?.role)) return res.status(403).json({message:'Accès refusé.'});
     const filter = {};
+    if(!isManagementRole(req.user?.role)) filter.isPublished=true;
     if (req.query.pageSlug) filter.page = req.query.pageSlug;
     if (req.query.page) filter.page = req.query.page; // alias
     if (req.query.key) filter.key = req.query.key;
@@ -29,9 +34,11 @@ router.get(
 // GET /api/pages/:key — ex /api/pages/about.history?lang=en
 router.get(
   '/:key',
+  optionalAuth,
+  privateCache,
   asyncHandler(async (req, res) => {
     const doc = await PageContent.findOne({ key: req.params.key }).lean();
-    if (!doc) return res.status(404).json({ message: 'Bloc introuvable' });
+    if (!doc || (!doc.isPublished && !isManagementRole(req.user?.role))) return res.status(404).json({ message: 'Bloc introuvable' });
     sendLocalized(res, doc, req);
   })
 );
@@ -41,6 +48,7 @@ function norm(body) {
   if (Array.isArray(out.items)) {
     out.items = out.items.map((it) => normalizeBody(it, ['title', 'text']));
   }
+  if(Array.isArray(out.attachments)) out.attachments=out.attachments.map(it=>normalizeBody(it,['label']));
   return out;
 }
 

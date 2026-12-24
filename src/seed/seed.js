@@ -14,6 +14,8 @@ import mongoose from 'mongoose';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { env } from '../config/env.js';
+import { checkCollections } from '../config/db.js';
+import '../app.js';
 import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
 import { User } from '../models/User.js';
 import { SiteSettings } from '../models/SiteSettings.js';
@@ -102,8 +104,11 @@ function pageBlocks() {
 
 async function main() {
   const destroy = process.argv.includes('--destroy');
-  await mongoose.connect(env.mongoUri);
-  console.log('Connecté à', env.mongoUri);
+  if(destroy && (process.env.NODE_ENV==='production' || process.env.ALLOW_DESTRUCTIVE_SEED!=='YES')) throw new Error('Seed destructif interdit en production et soumis à ALLOW_DESTRUCTIVE_SEED=YES en développement.');
+  await mongoose.connect(env.mongoUri,{autoCreate:false,autoIndex:false});
+  const missing=await checkCollections();
+  if(missing.length) throw new Error('Collections manquantes : '+missing.join(', ')+'. Lancez npm run db:prepare après vérification du quota.');
+  console.log('MongoDB connecté.');
 
   if (destroy) {
     await Promise.all([User, SiteSettings, Translation, PageContent, Event, Program, Community, Video, GalleryFolder, GalleryImage, Testimonial].map((m) => m.deleteMany({})));
@@ -114,10 +119,11 @@ async function main() {
 
   // 1. Admin
   const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@emmaus.fr').toLowerCase();
-  const adminPass = process.env.SEED_ADMIN_PASSWORD || 'Admin123!';
+  const adminPass = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminPass || adminPass.length < 8) throw new Error('SEED_ADMIN_PASSWORD doit contenir au moins 8 caractères.');
   let admin = await User.findOne({ email: adminEmail });
   if (!admin) {
-    admin = await User.create({ name: 'Administrateur', email: adminEmail, password: adminPass, role: 'admin' });
+    admin = await User.create({ name: 'Administrateur', email: adminEmail, password: adminPass, role: 'superadmin' });
     console.log('Admin créé :', adminEmail);
   } else {
     console.log('Admin existant :', adminEmail);
@@ -154,19 +160,29 @@ async function main() {
   const translations = trMod?.translations || MIN_TRANSLATIONS;
   const flat = flattenTranslations(translations);
   console.log(`Traductions : ${flat.length} clés.`);
-  for (const e of flat) {
-    const values = {};
-    for (const l of SUPPORTED_LANGS) values[l] = e.values[l] || e.values.fr || e.values.en || '';
-    await Translation.findOneAndUpdate(
-      { namespace: e.namespace, key: e.key },
-      { namespace: e.namespace, key: e.key, values },
-      { upsert: true, setDefaultsOnInsert: true }
-    );
-  }
-
+  if(flat.length) await Translation.bulkWrite(flat.map(e=>{
+    const values={};
+    for(const l of SUPPORTED_LANGS) values[l]=e.values[l] || e.values.fr || e.values.en || '';
+    return {updateOne:{filter:{namespace:e.namespace,key:e.key},update:{$setOnInsert:{namespace:e.namespace,key:e.key,values}},upsert:true}};
+  }));
   // 4. Pages
-  for (const b of pageBlocks()) {
-    await PageContent.findOneAndUpdate({ key: b.key }, { ...b, isPublished: true }, { upsert: true, setDefaultsOnInsert: true });
+  const localize=path=>Object.fromEntries(SUPPORTED_LANGS.map(lang=>[lang,path.split('.').reduce((v,k)=>v?.[k],translations[lang]) || '']));
+  const blocks=pageBlocks();
+  for(const page of ['about','communities','programs','events','gallery','videos','contact']) {
+    const title=localize(page==='about'||page==='contact'?page+'.title':'sections.'+page);
+    blocks.push({key:page+'.hero',page,section:'hero',title,subtitle:localize(page+'.subtitle'),order:0});
+  }
+  for(const b of blocks) {
+    const mappings={
+      'home.hero':{title:'hero.welcome',subtitle:'hero.subtitle',content:'hero.verse',content2:'hero.verseRef',ctaLabel:'hero.ctaPrimary',ctaLabel2:'hero.ctaSecondary'},
+      'about.history':{title:'about.history',content:'about.historyText1',content2:'about.historyText2',content3:'about.historyText3'},
+      'about.pastor':{title:'about.pastor',content:'about.pastorBio1',content2:'about.pastorBio2',content3:'about.pastorBio3'},
+      'footer.about':{title:'footer.about',content:'footer.aboutText'}
+    };
+    const map=mappings[b.key] || (b.key.startsWith('about.values.') ? {title:'about.valuesList.'+b.key.split('.').at(-1)+'.title',content:'about.valuesList.'+b.key.split('.').at(-1)+'.desc'} : {});
+    for(const [field,path] of Object.entries(map)){const value=localize(path);if(value.fr)b[field]=value;}
+
+    await PageContent.findOneAndUpdate({ key: b.key }, { $setOnInsert: { ...b, isPublished: true } }, { upsert: true, setDefaultsOnInsert: true });
   }
   console.log('page_contents OK.');
 
@@ -194,15 +210,10 @@ async function main() {
     }
     console.log('communities seedées.');
   }
-  if (mocks && (await Video.countDocuments()) === 0 && mocks.mockVideos) {
-    // Dates relatives : les vidéos restent triées "plus récent d'abord"
-    const day = 24 * 60 * 60 * 1000;
-    const recentDates = [7, 14, 21].map((d) => new Date(Date.now() - d * day));
-    for (const [i, v] of mocks.mockVideos.entries()) {
-      await Video.create({ title: asL(v.title), description: asL(v.description), category: v.category || '', videoUrl: v.videoUrl || v.video_url || '', date: recentDates[i % recentDates.length], isPublished: true });
-    }
-    console.log('videos seedées (dates récentes).');
-  }
+  // Les vidéos de démonstration utilisent une URL de musique protégée.
+  // Renseigner les vidéos autorisées depuis l’administration.
+  console.log('Vidéos de démonstration ignorées.');
+
   if (mocks && (await GalleryFolder.countDocuments()) === 0 && mocks.mockGalleryFolders) {
     for (const [i, f] of mocks.mockGalleryFolders.entries()) {
       const folder = await GalleryFolder.create({ name: asL(f.name), description: asL(f.description), coverImage: f.coverImage || f.cover_image || '', order: i, isPublished: true });

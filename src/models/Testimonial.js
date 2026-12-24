@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 import { requiredLocalizedString, optionalLocalizedString } from './helpers/i18n.js';
 

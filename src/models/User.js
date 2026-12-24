@@ -12,16 +12,17 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, trim: true, default: '' },
     country: { type: String, trim: true, default: '' },
     dialCode: { type: String, trim: true, default: '' },
+    notes: [{text:{type:String,required:true,maxlength:2000},author:{type:mongoose.Schema.Types.ObjectId,ref:'User'},createdAt:{type:Date,default:Date.now}}],
+    notificationReadAt: { type: Date, default: null },
+    tokenVersion: { type: Number, default: 0 },
     emailNotifications: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
 
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 10);
-  next();
+userSchema.pre('save', async function () {
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 10);
 });
 
 userSchema.methods.comparePassword = function (candidate) {
@@ -31,6 +32,7 @@ userSchema.methods.comparePassword = function (candidate) {
 userSchema.methods.toSafeJSON = function () {
   const o = this.toObject();
   delete o.password;
+  delete o.notes;
   return o;
 };
 

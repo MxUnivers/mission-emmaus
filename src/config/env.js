@@ -9,3 +9,7 @@ export const env = {
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   defaultLang: process.env.DEFAULT_LANG || 'fr',
 };
+
+if(process.env.NODE_ENV==='production' && (env.jwtSecret.length<32 || ['dev-secret-change-me','change-moi-en-prod-tres-long-aleatoire'].includes(env.jwtSecret))) {
+  throw new Error('JWT_SECRET de production doit être une valeur aléatoire unique de 32 caractères minimum.');
+}

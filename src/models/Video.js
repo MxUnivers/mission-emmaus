@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 import { requiredLocalizedString, optionalLocalizedString } from './helpers/i18n.js';
 import { youTubeThumbnail, getYouTubeId } from '../utils/media.js';
@@ -23,28 +24,29 @@ const videoSchema = new mongoose.Schema(
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
     date: { type: Date, default: Date.now },
+    publishedAt: { type: Date, default: null },
+    notificationPending: {type:Boolean,default:false,select:false},
+    notifiedAt: {type:Date,default:null,select:false},
     isPublished: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
 
 // Miniature automatique : si vide et lien YouTube -> img.youtube.com
-videoSchema.pre('save', function (next) {
+videoSchema.pre('save', function () {
   if (!this.thumbnail && getYouTubeId(this.videoUrl)) {
     this.thumbnail = youTubeThumbnail(this.videoUrl);
   }
-  next();
 });
 
 // Miniature automatique sur PUT/PATCH admin aussi (findOneAndUpdate bypass pre-save)
-videoSchema.pre('findOneAndUpdate', function (next) {
+videoSchema.pre('findOneAndUpdate', function () {
   const update = this.getUpdate() || {};
   const url = update.videoUrl || update.$set?.videoUrl;
   const thumb = update.thumbnail ?? update.$set?.thumbnail;
   if (url && !thumb && getYouTubeId(url)) {
     this.setUpdate({ ...update, thumbnail: youTubeThumbnail(url) });
   }
-  next();
 });
 
 export const Video = mongoose.model('Video', videoSchema);

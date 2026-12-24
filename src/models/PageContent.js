@@ -44,6 +44,7 @@ const pageContentSchema = new mongoose.Schema(
         image: { type: String, default: '' },
       },
     ],
+    attachments: [{label:optionalLocalizedString(),url:{type:String,required:true}}],
     order: { type: Number, default: 0 },
     isPublished: { type: Boolean, default: true },
   },

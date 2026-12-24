@@ -1,3 +1,5 @@
+import { privateCache } from '../middleware/privateCache.js';
+import { dispatchPending, enqueue } from '../services/mail.js';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { ContactMessage } from '../models/ContactMessage.js';
@@ -30,6 +32,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { name, email, phone = '', subject = '', message, imageUrl = '' } = req.body;
     const doc = await ContactMessage.create({ name, email, phone, subject, message, imageUrl });
+    await dispatchPending().catch(e=>console.error(e.message));
     res.status(201).json({ message: 'Message envoyé !', id: doc._id });
   })
 );
@@ -51,7 +54,8 @@ router.get('/export.csv', auth, requireRole('superadmin', 'admin', 'support'), a
 router.get(
   '/',
   auth,
-  requireRole('admin', 'editor'),
+  requireRole('admin', 'editor', 'support'),
+  privateCache,
   asyncHandler(async (req, res) => {
     const { page, limit, skip } = getPagination(req);
     const filter = {};
@@ -74,7 +78,8 @@ router.get(
 router.get(
   '/:id',
   auth,
-  requireRole('admin', 'editor'),
+  requireRole('admin', 'editor', 'support'),
+  privateCache,
   asyncHandler(async (req, res) => {
     const doc = await ContactMessage.findById(req.params.id).lean();
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
@@ -86,7 +91,8 @@ router.get(
 router.put(
   '/:id',
   auth,
-  requireRole('admin', 'editor'),
+  requireRole('admin', 'editor', 'support'),
+  privateCache,
   asyncHandler(async (req, res) => {
     const { status, adminReply } = req.body;
     const patch = {};
@@ -103,6 +109,7 @@ router.put(
     }
     const doc = await ContactMessage.findByIdAndUpdate(req.params.id, patch, { new: true });
     if (!doc) return res.status(404).json({ message: 'Introuvable' });
+    if(patch.adminReply) await enqueue({to:doc.email,subject:'Réponse de Mission Emmaüs',text:patch.adminReply});
     sendLocalized(res, doc, req);
   })
 );

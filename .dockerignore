@@ -1,0 +1,9 @@
+node_modules
+.git
+.env
+.env.*
+deploy
+backups
+logs
+*.log
+*.tgz

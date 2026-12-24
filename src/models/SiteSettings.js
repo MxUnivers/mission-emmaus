@@ -11,6 +11,7 @@ const siteSettingsSchema = new mongoose.Schema(
     siteName: { type: String, default: 'Emmaüs' },
     tagline: optionalLocalizedString(),
     logo: { type: String, default: '' },
+    newsletterImage: { type: String, default: '' },
     logoAlt: { type: String, default: 'Logo Emmaüs' },
     colors: {
       primary: { type: String, default: '#D4A853' },
@@ -29,6 +30,8 @@ const siteSettingsSchema = new mongoose.Schema(
     phone: { type: String, default: '' },
     phones: [{ type: String, trim: true }],
     email: { type: String, default: '' },
+    addresses: [{type:String,trim:true}],
+    whatsappNumbers: [{type:String,trim:true}],
     whatsapp: { type: String, default: '' },
     address: { type: String, default: '' },
     social: {

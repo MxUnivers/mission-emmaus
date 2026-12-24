@@ -16,7 +16,7 @@ const check = (req, res, next) => {
 router.post('/', [body('community').isMongoId(), body('firstName').trim().notEmpty(), body('lastName').trim().notEmpty(), check], asyncHandler(async (req, res) => {
   const community = await Community.findOne({ _id: req.body.community, isDeleted: false, registrationEnabled: true });
   if (!community) return res.status(404).json({ message: 'Communauté indisponible' });
-  const registration = await CommunityRegistration.create(req.body);
+  const registration = await CommunityRegistration.create(Object.fromEntries(['community','firstName','lastName','dialCode','phone','email','extraInfo'].filter(k=>k in req.body).map(k=>[k,req.body[k]])));
   res.status(201).json({ message: 'Demande envoyée', id: registration._id });
 }));
 

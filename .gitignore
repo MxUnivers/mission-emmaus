@@ -1,3 +1,8 @@
 node_modules/
 .env
 dist/
+
+# Configuration locale de déploiement
+deploy/deploy.config.ps1
+.env.*
+!.env.example
