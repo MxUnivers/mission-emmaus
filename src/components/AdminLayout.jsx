@@ -69,6 +69,7 @@ export default function AdminLayout() {
   const menuItems = [
     { path: '/admin', icon: 'ri-dashboard-line', label: t('admin.dashboard') },
     { path: '/admin/messages', icon: 'ri-message-3-line', label: t('admin.messages') },
+    { path: '/admin/comments', icon: 'ri-chat-3-line', label: 'Commentaires' },
     { path: '/admin/events', icon: 'ri-calendar-event-line', label: t('admin.events') },
     { path: '/admin/programs', icon: 'ri-book-open-line', label: t('admin.programs') },
     { path: '/admin/communities', icon: 'ri-group-line', label: t('admin.communities') },
@@ -121,7 +122,7 @@ export default function AdminLayout() {
         <nav className="p-3 space-y-1 overflow-y-auto flex-1">
           {menuItems.filter(item=>{
             if(['admin','superadmin'].includes(role)) return true;
-            if(role==='support') return ['/admin','/admin/messages','/admin/requests','/admin/newsletter'].includes(item.path);
+            if(role==='support') return ['/admin','/admin/messages','/admin/comments','/admin/requests','/admin/newsletter'].includes(item.path);
             return !['/admin/users','/admin/members','/admin/requests','/admin/newsletter'].includes(item.path);
           }).map((item) => {
             const isActive = location.pathname === item.path;

@@ -2,6 +2,7 @@ import Modal from '../../../components/Modal';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
+import WritingsList from '../../../components/WritingsList';
 export default function AdminUsers({members=false}){
  const {user}=useAuth();const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[selected,setSelected]=useState(null),[creating,setCreating]=useState(false),[message,setMessage]=useState('');
  const [form,setForm]=useState({name:'',email:'',password:'',role:'visitor'}),[note,setNote]=useState(''),[password,setPassword]=useState('');
@@ -34,6 +35,7 @@ export default function AdminUsers({members=false}){
  {profileFields.map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={profile[k] || ''} onChange={e=>setProfile(p=>({...p,[k]:e.target.value}))}/></label>)}
  <button className="border px-3 py-2">Enregistrer les informations</button></form>
  <form onSubmit={resetPassword}><label>Nouveau mot de passe<input required minLength={8} type="password" className="border p-2 w-full" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="border px-3 py-2">Modifier le mot de passe</button></form>
+ <WritingsList key={selected._id} endpoint={'/api/comments/author/'+selected._id} title="Écrits du compte"/>
  <h3>Notes</h3>{notes.map(n=><p key={n._id}>{n.text} · {new Date(n.createdAt).toLocaleDateString()}</p>)}
  <div className="flex gap-3"><button disabled={notesPage<=1} onClick={()=>setNotesPage(p=>p-1)}>Précédent</button>{notesPage}/{notesPages}<button disabled={notesPage>=notesPages} onClick={()=>setNotesPage(p=>p+1)}>Suivant</button></div>
  <textarea className="border w-full p-2" value={note} onChange={e=>setNote(e.target.value)}/><button onClick={addNote} disabled={!note.trim()}>Ajouter une note</button></article></Modal>}

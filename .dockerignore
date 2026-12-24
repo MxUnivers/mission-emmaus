@@ -1,0 +1,14 @@
+node_modules
+.git
+.env
+.env.*
+out
+.build-check-*
+.firebase
+.openai
+.vscode
+.firebaserc
+firebase.json
+supabase
+test
+*.log

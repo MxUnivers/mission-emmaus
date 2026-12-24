@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { apiFetch,setToken } from '../../lib/api';
+import WritingsList from '../../components/WritingsList';
 export default function Account(){
   const {user,refreshRole}=useAuth();const [message,setMessage]=useState('');
   const [name,setName]=useState(user?.name || ''),[notify,setNotify]=useState(user?.emailNotifications !== false);
@@ -16,6 +17,7 @@ export default function Account(){
     <label className="block"><input type="checkbox" checked={allNotifications} onChange={e=>setAllNotifications(e.target.checked)}/> Autoriser toutes les notifications</label>
     <button className="block bg-amber-500 px-4 py-2">Enregistrer</button></form>
     <form onSubmit={change} className="space-y-2">{[[currentPassword,setCurrent,'Mot de passe actuel'],[password,setPassword,'Nouveau mot de passe']].map(([v,set,label])=><label className="block" key={label}>{label}<input className="border p-2 w-full" type="password" required value={v} onChange={e=>set(e.target.value)}/></label>)}<button className="bg-amber-500 px-4 py-2">Modifier le mot de passe</button></form>
+    <WritingsList endpoint="/api/comments/mine"/>
   </section>;
 }
 

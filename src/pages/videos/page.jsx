@@ -3,8 +3,10 @@ import PageExtras from '../../components/PageExtras';
 import PageActions from '../../components/PageActions';
 import { siteSettings } from '../../config/settings';
 import ReactPlayer from '../../components/VideoPlayer';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { apiFetch } from '../../lib/api';
+import ContentComments from '../../components/ContentComments';
 import { useTranslation } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapVideo } from '../../lib/mapDbData';
@@ -12,11 +14,27 @@ import { mockVideos } from '../../mocks/data.js';
 
 function Videos() {
   const [page,setPage]=useState(1);
-  const { t, locale, blocks } = useTranslation();
+  const { t, lang, locale, blocks } = useTranslation();
   const navigate = useNavigate();
+  const [params,setParams]=useSearchParams();
+  const selectedId=params.get('video');
   const [activeVideo, setActiveVideo] = useState(null);
   const { data: dbVideos, total, loading } = useApiData('videos', { orderBy: 'created_at', ascending: false , page, limit:12});
   const videos = dbVideos.map(mapVideo);
+
+  useEffect(()=>{
+    let live=true;
+    if(!selectedId){setActiveVideo(null);return()=>{live=false;};}
+    apiFetch('/api/videos/'+encodeURIComponent(selectedId),{lang,anonymous:true}).then(video=>{
+      if(live)setActiveVideo(mapVideo({...video,id:video._id}));
+    }).catch(()=>{if(live)setActiveVideo(null);});
+    return()=>{live=false;};
+  },[selectedId,lang]);
+  function selectVideo(video){
+    const next=new URLSearchParams(params);
+    if(video)next.set('video',video.id);else next.delete('video');
+    setParams(next);
+  }
 
   const handleNav = (path) => {
     navigate(path);
@@ -74,7 +92,7 @@ function Videos() {
                   {activeVideo.title}
                 </h3>
                 <button
-                  onClick={() => setActiveVideo(null)}
+                  onClick={() => selectVideo(null)}
                   className="text-white/60 hover:text-white text-sm"
                 >
                   <i className="ri-close-line text-lg"></i>
@@ -90,6 +108,7 @@ function Videos() {
           </div>
         </section>
       )}
+      {activeVideo && <ContentComments key={activeVideo.id} type="video" id={activeVideo.id}/>}
 
       {/* Videos Grid */}
       <section className="py-10 md:py-14 bg-white">
@@ -103,7 +122,7 @@ function Videos() {
                 >
                   <div
                     className="relative h-48 bg-gray-100 flex items-center justify-center cursor-pointer overflow-hidden"
-                    onClick={() => setActiveVideo(video)}
+                    onClick={() => selectVideo(video)}
                   >
                     <img
                       src={video.thumbnail || undefined}
@@ -131,7 +150,7 @@ function Videos() {
                         <span>{formatDate(video.date)}</span>
                       </div>
                       <button
-                        onClick={() => setActiveVideo(video)}
+                        onClick={() => selectVideo(video)}
                         className="text-amber-600 text-xs font-medium flex items-center gap-1 hover:gap-2 transition-all"
                       >
                         {t('common.watch')}

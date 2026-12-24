@@ -2,6 +2,13 @@ import { createContext, useContext, useState, useCallback, useEffect } from 'rea
 import { translations } from '../config/translations';
 import { apiFetch } from '../lib/api';
 const localeMap = { fr:'fr-FR', en:'en-US', de:'de-DE', zh:'zh-CN', es:'es-ES', it:'it-IT', pt:'pt-PT' };
+function initialLanguage(){
+  try{
+    const fromLink=new URLSearchParams(window.location.search).get('locale');
+    const saved=localStorage.getItem('emmaus_language');
+    return [fromLink,saved].find(l=>Object.hasOwn(localeMap,l)) || 'fr';
+  }catch{return 'fr';}
+}
 const TranslationContext = createContext(null);
 const bindings = {
   'footer.aboutText':['footer.about','content'],
@@ -20,7 +27,8 @@ const bindings = {
   'videos.subscribeTitle':['videos.subscribe','title'], 'videos.subscribeDesc':['videos.subscribe','content']
 };
 export function TranslationProvider({children}) {
-  const [lang,setLang]=useState('fr');
+  const [lang,setLang]=useState(initialLanguage);
+  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
   const [blocks,setBlocks]=useState({});
   const [uiTranslations,setUiTranslations]=useState({lang:null,values:{}});
   const [contentVersion,setContentVersion]=useState(0);
@@ -64,7 +72,15 @@ export function TranslationProvider({children}) {
     for(const part of key.split('.')) fallback=fallback?.[part];
     return fallback || key;
   },[lang,blocks,uiTranslations]);
-  const changeLang=useCallback(l=>{setLang(l);document.documentElement.lang=l;},[]);
+  const changeLang=useCallback(l=>{
+    if(!Object.hasOwn(localeMap,l))return;
+    setLang(l);
+    try{
+      localStorage.setItem('emmaus_language',l);
+      const url=new URL(window.location.href);
+      if(url.searchParams.has('locale')){url.searchParams.set('locale',l);window.history.replaceState(window.history.state,'',url);}
+    }catch{}
+  },[]);
   return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks,
     settingsVersion,refreshSettings,settingsReloadVersion,reloadSettings,refreshContent}}>{children}</TranslationContext.Provider>;
 }

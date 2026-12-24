@@ -1,3 +1,5 @@
+import { commentUi } from './commentUi.js';
+import { engagementUi } from './engagementUi.js';
 export const translations = {
   fr: {
     nav: {
@@ -1883,3 +1885,6 @@ export const translations = {
     },
   },
 };
+
+for(const [lang,values] of Object.entries(commentUi))translations[lang].comments=values;
+for(const [lang,values] of Object.entries(engagementUi))translations[lang].engagement=values;

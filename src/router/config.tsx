@@ -6,6 +6,7 @@ import Newsletter from '../pages/newsletter/page.jsx';
 import Account from '../pages/account/page.jsx';
 import AdminPages from '../pages/admin/pages/page.jsx';
 import AdminTranslations from '../pages/admin/translations/page.jsx';
+import AdminComments from '../pages/admin/comments/page.jsx';
 import type { RouteObject } from "react-router-dom";
 import NotFound from "../pages/NotFound.jsx";
 import Home from "../pages/home/page.jsx";
@@ -106,6 +107,7 @@ const routes: RouteObject[] = [
       { path: "settings", element: <AdminSettings /> },
       { path: "pages", element: <AdminPages /> },
       { path: "translations", element: <AdminTranslations /> },
+      { path: "comments", element: <AdminComments /> },
       { path: "newsletter", element: <AdminNewsletter /> },
       { path: "requests", element: <AdminRequests /> },
     ],

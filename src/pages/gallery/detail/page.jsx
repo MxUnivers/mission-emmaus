@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../../../hooks/useTranslation.jsx';
+import ContentComments from '../../../components/ContentComments';
 import { dataClient } from '../../../lib/dataClient';
 import { mapGalleryFolder } from '../../../lib/mapDbData';
 import { mockGalleryFolders } from '../../../mocks/data.js';
@@ -105,6 +106,8 @@ function GalleryDetail() {
           </div>
         </div>
       </section>
+
+      <ContentComments type="gallery" id={id} key={id}/>
 
       {/* Image Preview Modal */}
       {previewImage && (

@@ -128,6 +128,38 @@ try {
   assert.equal(await action.getAttribute('href'),'/contact');
   await action.click();
   await page.waitForURL('**/contact');
+  const token=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
+  const folders=await fetch(process.env.VITE_API_URL+'/api/gallery/folders?lang=raw',{headers:{Authorization:'Bearer '+token}}).then(r=>r.json());
+  const folder=folders.data.find(f=>f.name?.fr==='Galerie de test');
+  assert.ok(folder);
+  await page.goto(url+'/gallery/'+folder._id);
+  await page.getByLabel('Message',{exact:true}).fill('Commentaire de vérification');
+  await page.getByRole('button',{name:'Envoyer',exact:true}).click();
+  await page.getByRole('status').getByText('Votre commentaire sera visible après modération.').waitFor();
+  await page.goto(url+'/admin/comments');
+  await page.getByRole('button',{name:/Commentaire de vérification/}).click();
+  const comment=page.getByRole('dialog',{name:'Commentaire'});
+  await comment.getByLabel('Texte du commentaire').fill('Commentaire corrigé');
+  await Promise.all([
+    page.waitForResponse(r=>r.url().includes('/content') && r.request().method()==='PATCH' && r.status()===200),
+    comment.getByRole('button',{name:'Enregistrer le texte'}).click()
+  ]);
+  await comment.getByRole('button',{name:'Approuvé'}).click();
+  await comment.waitFor({state:'hidden'});
+  await page.goto(url+'/gallery/'+folder._id);
+  await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
+  await page.getByText('Modifié par la modération',{exact:true}).waitFor();
+  await page.goto(url+'/account');
+  await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
+  await page.goto(url+'/newsletter?token=invalid&action=confirm-subscription&locale=zh');
+  await page.getByRole('button',{name:'确认订阅'}).click();
+  await page.getByRole('status').getByText('链接无效或已过期。').waitFor();
+  await page.goto(url+'/newsletter?locale=en');
+  await page.getByText('I agree to receive news by email.').waitFor();
+  await page.locator('footer').getByRole('button',{name:/de$/i}).click();
+  await page.reload();
+  await page.getByText('Ich möchte Neuigkeiten per E-Mail erhalten.').waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'),'de');
   assert.deepEqual(errors,[]);
   console.log('Interface vérifiée sur Chrome, en mobile et sur ordinateur.');
 } catch(error) {

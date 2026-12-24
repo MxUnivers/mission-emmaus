@@ -4,7 +4,7 @@ import { apiFetch, apiUrl, getToken } from '../lib/api';
 import { useTranslation } from '../hooks/useTranslation';
 
 export default function NotificationBell({ user, dark }) {
-  const {lang}=useTranslation();
+  const {lang,t}=useTranslation();
   const [items,setItems]=useState([]);
   const [open,setOpen]=useState(false);
   const [error,setError]=useState('');
@@ -54,22 +54,22 @@ export default function NotificationBell({ user, dark }) {
   }
   if(!user)return null;
   return <div className="relative">
-    <button type="button" aria-label="Notifications" aria-expanded={open} onClick={()=>setOpen(!open)}
+    <button type="button" aria-label={t('engagement.notifications')} aria-expanded={open} onClick={()=>setOpen(!open)}
       className={'relative rounded-lg p-2 '+(dark?'text-gray-800':'text-white')}>
       <i className="ri-notification-3-line text-xl"/>
       {items.length>0 && <span className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full text-xs px-1">{items.length}</span>}
     </button>
     {open && <div className="absolute right-0 top-full mt-2 w-72 max-w-[85vw] bg-white text-gray-800 rounded-xl shadow-lg border z-50 p-3">
       <div className="flex justify-between items-center gap-2 mb-2">
-        <strong>Notifications</strong>
-        {items.length>0 && <button onClick={markRead} className="text-xs underline">Tout marquer comme lu</button>}
+        <strong>{t('engagement.notifications')}</strong>
+        {items.length>0 && <button onClick={markRead} className="text-xs underline">{t('engagement.markRead')}</button>}
       </div>
       {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
-      {!items.length && <p className="text-sm text-gray-500">Aucune nouvelle notification.</p>}
+      {!items.length && <p className="text-sm text-gray-500">{t('engagement.none')}</p>}
       <div className="max-h-72 overflow-y-auto">
         {items.map(item=><Link key={item.type+item.id} to={item.url} onClick={()=>setOpen(false)}
           className="block border-t py-2 text-sm hover:underline">
-          {item.title || 'Nouvelle publication'}
+          {item.title || t('engagement.publication')}
         </Link>)}
       </div>
     </div>}
