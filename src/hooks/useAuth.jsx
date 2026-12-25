@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch, getToken, setToken } from '../lib/api';
+import { isManagementRole } from '../lib/accountNavigation';
 const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user,setUser]=useState(null);
@@ -14,7 +15,7 @@ export function AuthProvider({ children }) {
   }
   const logout=() => { setToken(''); setUser(null); };
   const role=user?.role || null;
-  const isAdmin=['superadmin','admin','support','editor'].includes(role);
+  const isAdmin=isManagementRole(role);
   const refreshRole=async () => setUser(await apiFetch('/api/auth/me'));
   if(loading) return null;
   return <AuthContext.Provider value={{user,role,loading,isAdmin,logout,refreshRole,login:(e,p)=>authenticate('login',e,p),register:(e,p,profile)=>authenticate('register',e,p,profile)}}>{children}</AuthContext.Provider>;

@@ -43,6 +43,7 @@ try {
   await mongoose.connect(uri,{autoCreate:false,autoIndex:false});
   for(const name of mongoose.modelNames())await mongoose.model(name).createCollection();
   await User.create({email:'ui@example.test',password:'ui-test-password-123',role:'superadmin'});
+  await User.create({email:'visitor@example.test',password:'visitor-test-password-123',role:'visitor'});
   await SiteSettings.create({siteName:'Emmaüs test',vision:{fr:'Vision historique'}});
   const app=createApp();app.locals.missingCollections=[];
   api=app.listen(0,'127.0.0.1');
@@ -76,6 +77,20 @@ try {
   const page=browserPage=await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror',e=>errors.push(e.message));
+  const visitorContext=await browser.newContext();
+  await visitorContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'
+    ?route.continue():route.abort());
+  const visitorPage=await visitorContext.newPage();
+  await visitorPage.goto(url+'/login');
+  assert.equal(await visitorPage.getByText('Espace administrateur',{exact:true}).count(),0);
+  await visitorPage.locator('input[type=email]').fill('visitor@example.test');
+  await visitorPage.locator('input[type=password]').fill('visitor-test-password-123');
+  await visitorPage.locator('button[type=submit]').click();
+  await visitorPage.waitForURL('**/account');
+  await visitorPage.getByRole('heading',{name:'Mon compte'}).waitFor();
+  await visitorPage.goto(url+'/admin');
+  await visitorPage.getByRole('heading',{name:'Accès refusé'}).waitFor();
+  await visitorContext.close();
   await page.goto(url+'/login');
   await page.locator('input[type=email]').fill('ui@example.test');
   await page.locator('input[type=password]').fill('ui-test-password-123');

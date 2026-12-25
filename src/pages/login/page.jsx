@@ -1,4 +1,5 @@
 import { apiFetch } from '../../lib/api';
+import { accountDestination } from '../../lib/accountNavigation';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -17,15 +18,15 @@ export default function Login() {
   const [resetSending, setResetSending] = useState(false);
   const [resetSuccess, setResetSuccess] = useState(false);
   const [resetError, setResetError] = useState('');
-  const { login, user, isAdmin } = useAuth();
+  const { login, user } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (user && isAdmin) {
-      navigate('/admin');
+    if (user) {
+      navigate(accountDestination(user.role), { replace: true });
     }
-  }, [user, isAdmin, navigate]);
+  }, [user, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -33,7 +34,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       const data = await login(email, password);
-      if (data?.user) navigate(['superadmin','admin','editor','support'].includes(data.user.role) ? '/admin' : '/');
+      if (data?.user) navigate(accountDestination(data.user.role), { replace: true });
     } catch (err) {
       setError(err.message || t('login.loginError'));
     } finally {
@@ -64,9 +65,6 @@ export default function Login() {
           <h1 className="text-2xl font-bold mb-2" style={{ fontFamily: 'Playfair Display, serif', color: siteSettings.colors.text }}>
             {t('nav.login')}
           </h1>
-          <p className="text-sm" style={{ color: siteSettings.colors.textLight }}>
-            {t('login.adminSpace')}
-          </p>
         </div>
 
         {error && (
@@ -87,7 +85,7 @@ export default function Login() {
               required
               className="w-full px-4 py-2.5 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200"
               style={{ borderColor: '#E5E7EB' }}
-              placeholder="admin@emmaus.fr"
+              placeholder="nom@exemple.fr"
             />
           </div>
 
@@ -211,7 +209,7 @@ export default function Login() {
                   required
                   className="w-full px-4 py-2.5 rounded-md border text-sm outline-none focus:ring-2 focus:ring-amber-200"
                   style={{ borderColor: '#E5E7EB' }}
-                  placeholder="admin@emmaus.fr"
+                  placeholder="nom@exemple.fr"
                 />
               </div>
               <button
