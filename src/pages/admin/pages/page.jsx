@@ -1,4 +1,5 @@
 import Modal from '../../../components/Modal';
+import LanguageTabs from '../../../components/LanguageTabs';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage, uploadFile } from '../../../lib/imagekit';
@@ -58,7 +59,7 @@ export default function AdminPages(){
  {form && <Modal title="Contenu de page" onClose={()=>setForm(null)}><form onSubmit={save} className="space-y-3 bg-white p-4 rounded">
  {['key','page','section'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" required={k!=='section'} disabled={k==='key' && !!form._id} value={form[k] || ''} onChange={e=>change(k,e.target.value)}/></label>)}
  <label className="block">Ordre<input type="number" className="border p-2 w-full" value={form.order || 0} onChange={e=>change('order',Number(e.target.value))}/></label>
- <div className="flex flex-wrap gap-1">{langs.map(l=><button type="button" key={l} className={'border px-3 '+(lang===l?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</div>
+ <LanguageTabs codes={langs} value={lang} onChange={setLang}/>
  {fields.map(k=><label key={k} className="block">{k} ({lang})<textarea aria-label={`${k} (${lang})`} className="border p-2 w-full" value={form[k]?.[lang] || ''} onChange={e=>change(k,tr(form[k],e.target.value))}/></label>)}
  {['image','imageAlt','ctaLink','ctaLink2'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={form[k] || ''} onChange={e=>change(k,e.target.value)}/>{k==='image' && <><input type="file" accept="image/*" disabled={busy} onChange={e=>upload(e.target.files[0],false)}/>{form.image && <img src={form.image} alt="" className="h-24 object-contain"/>}</>}</label>)}
  <label className="block"><input type="checkbox" checked={!!form.customActions} onChange={e=>change('customActions',e.target.checked)}/> Utiliser uniquement les actions renseignées dans ce bloc</label>

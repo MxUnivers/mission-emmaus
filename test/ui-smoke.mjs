@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { preview } from 'vite';
 import { makeSilentVideo } from './fixtures/silent-video.mjs';
 
 // Les deux projets doivent être installés côte à côte. Aucun accès à la base de production.
@@ -19,7 +22,7 @@ const chromePath=process.env.CHROME_PATH || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].find(existsSync);
 if(!chromePath)throw new Error('Définissez CHROME_PATH vers Chrome ou Chromium.');
-let mongo,api,web,browser,browserPage;
+let mongo,api,web,browser,browserPage,testOutput;
 const errors=[];
 try {
   mongo=await MongoMemoryServer.create({
@@ -49,8 +52,12 @@ try {
   api=app.listen(0,'127.0.0.1');
   await new Promise(resolve=>api.once('listening',resolve));
   process.env.VITE_API_URL='http://127.0.0.1:'+api.address().port;
-  web=await createServer({server:{host:'127.0.0.1',port:webPort,strictPort:true},clearScreen:false});
-  await web.listen();
+  testOutput=mkdtempSync(join(tmpdir(),'emmaus-ui-'));
+  execFileSync(process.execPath,[
+    fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),
+    'build','--outDir',testOutput,'--emptyOutDir','--logLevel','error'
+  ],{stdio:'inherit',env:process.env});
+  web=await preview({logLevel:'error',build:{outDir:testOutput},preview:{host:'127.0.0.1',port:webPort,strictPort:true}});
   const url='http://127.0.0.1:'+web.httpServer.address().port;
   browser=await chromium.launch({executablePath:chromePath,headless:true,args:['--disable-background-networking']});
   const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -113,6 +120,11 @@ try {
   await programDialog.getByRole('button',{name:'Enregistrer'}).click();
   await programDialog.waitFor({state:'hidden'});
   assert.equal(imageUploads,1);
+  await page.getByRole('button',{name:'Archiver'}).first().click();
+  const archiveConfirmation=page.getByRole('dialog',{name:'Confirmer l’action'});
+  await archiveConfirmation.getByText('Archiver ce programme ?').waitFor();
+  await archiveConfirmation.getByRole('button',{name:'Annuler'}).click();
+  await archiveConfirmation.waitFor({state:'hidden'});
   const programsPreview=await context.newPage();
   await programsPreview.goto(url+'/programs');
   await programsPreview.getByRole('heading',{name:'Programme illustré'}).first().waitFor();
@@ -221,10 +233,10 @@ try {
   const videoDialog=page.getByRole('dialog',{name:'Vidéos'});
   await videoDialog.getByLabel('title (fr)').fill('Vidéo de test');
   await videoDialog.locator('input[type=date]').fill('2030-01-01');
-  await videoDialog.locator('input[type=file][accept="video/*"]').setInputFiles({
-    name:'test.webm',mimeType:'video/webm',buffer:videoFixture});
-  await page.waitForFunction(expected=>Array.from(document.querySelectorAll('input[type=url]')).some(i=>i.value===expected),url+'/test-video.webm');
-  assert.equal(videoUploads,1);
+  await videoDialog.getByLabel('Lien URL de la vidéo').fill(url+'/test-video.webm');
+  await videoDialog.getByRole('button',{name:'Prévisualiser la vidéo'}).click();
+  await videoDialog.getByRole('button',{name:'Masquer l’aperçu'}).click();
+  assert.equal(videoUploads,0);
   await videoDialog.getByRole('button',{name:'Enregistrer'}).click();
   await videoDialog.waitFor({state:'hidden'});
   await page.goto(url+'/videos');
@@ -273,8 +285,8 @@ try {
   await subscriber.getByLabel('Nouvelle note').fill('Suivi newsletter');
   await subscriber.getByRole('button',{name:'Ajouter une note'}).click();
   await subscriber.getByText(/Suivi newsletter/).waitFor();
-  page.once('dialog',dialog=>dialog.accept());
   await subscriber.getByRole('button',{name:'Créer ou associer un compte'}).click();
+  await page.getByRole('dialog',{name:'Confirmer l’action'}).getByRole('button',{name:'Confirmer'}).click();
   await subscriber.getByText('Invitation mise en file d’envoi.').waitFor();
   const invitation=await mongoose.model('MailJob').findOne({to:'subscriber@example.test',kind:'invitation'}).lean();
   assert.ok(invitation);
@@ -376,6 +388,7 @@ try {
   if(browser){await browser.close();console.log('Chrome fermé.');}
   if(api){const closing=new Promise(resolve=>api.close(resolve));api.closeAllConnections();await closing;console.log('API locale fermée.');}
   if(web){await web.close();console.log('Vite fermé.');}
+  if(testOutput)rmSync(testOutput,{recursive:true,force:true});
   await mongoose.disconnect();
   if(mongo){await mongo.stop();console.log('MongoDB local arrêté.');}
 }

@@ -4,6 +4,8 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { siteSettings } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 import { useAuth } from '../hooks/useAuth';
+import { languages } from '../lib/languages';
+import LanguageFlag from './LanguageFlag';
 
 export default function Navbar() {
   const { t, lang, changeLang } = useTranslation();
@@ -38,15 +40,6 @@ export default function Navbar() {
     ...(user ? [{path:'/account',label:'Mon compte'}] : []),
   ];
 
-  const languages = [
-    { code: 'fr', label: t('language.fr'), flag: '🇫🇷' },
-    { code: 'en', label: t('language.en'), flag: '🇬🇧' },
-    { code: 'de', label: t('language.de'), flag: '🇩🇪' },
-    { code: 'zh', label: t('language.zh'), flag: '🇨🇳' },
-    { code: 'es', label: t('language.es'), flag: '🇪🇸' },
-    { code: 'it', label: t('language.it'), flag: '🇮🇹' },
-    { code: 'pt', label: t('language.pt'), flag: '🇵🇹' },
-  ];
 
   const handleNav = (path) => {
     navigate(path);
@@ -132,7 +125,7 @@ export default function Navbar() {
                 }`}
               >
                 <span className="text-base">
-                  {languages.find((l) => l.code === lang)?.flag}
+                  <LanguageFlag code={lang} />
                 </span>
                 <span className="hidden sm:inline uppercase text-xs">
                   {lang}
@@ -155,8 +148,8 @@ export default function Navbar() {
                           : 'text-gray-700'
                       }`}
                     >
-                      <span className="text-base">{l.flag}</span>
-                      <span>{l.label}</span>
+                      <LanguageFlag code={l.code} />
+                      <span>{l.name}</span>
                       {lang === l.code && (
                         <i className="ri-check-line ml-auto text-amber-600"></i>
                       )}
@@ -244,8 +237,8 @@ export default function Navbar() {
                     }`}
                     style={{ transitionDelay: isOpen ? `${100 + lIndex * 30}ms` : '0ms' }}
                   >
-                    <span className="mr-1">{l.flag}</span>
-                    {l.label}
+                    <LanguageFlag code={l.code} className="mr-1" />
+                      {l.name}
                   </button>
                 ))}
               </div>

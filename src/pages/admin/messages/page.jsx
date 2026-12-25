@@ -1,8 +1,10 @@
 import Modal from '../../../components/Modal';
+import { useConfirm } from '../../../components/ConfirmationProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { useSearchParams } from 'react-router-dom';
 export default function AdminMessages(){
+ const confirmAction=useConfirm();
  const [params,setParams]=useSearchParams();const messageId=params.get('message');
  const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[status,setStatus]=useState(''),[selected,setSelected]=useState(null),[reply,setReply]=useState(''),[message,setMessage]=useState('');
  async function load(){const r=await apiFetch('/api/messages?page='+page+'&limit=20'+(status?'&status='+status:''));setRows(r.data);setPages(r.pagination.pages);}
@@ -13,7 +15,7 @@ export default function AdminMessages(){
  },[messageId]);
  function close(){setSelected(null);setReply('');if(messageId){const next=new URLSearchParams(params);next.delete('message');setParams(next,{replace:true});}}
  async function update(body){try{await apiFetch('/api/messages/'+selected._id,{method:'PUT',body});close();await load();setMessage('Message mis à jour.');}catch(e){setMessage(e.message);}}
- async function remove(){if(!confirm('Supprimer ce message ?'))return;try{await apiFetch('/api/messages/'+selected._id,{method:'DELETE'});close();await load();}catch(e){setMessage(e.message);}}
+ async function remove(){if(!await confirmAction({message:'Supprimer ce message ?',label:'Supprimer'}))return;try{await apiFetch('/api/messages/'+selected._id,{method:'DELETE'});close();await load();}catch(e){setMessage(e.message);}}
  return <section className="space-y-4"><h1 className="text-2xl font-bold">Messages de contact</h1>{message && <p role="status">{message}</p>}
  <select value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}>{['','new','replied','archived'].map(s=><option key={s} value={s}>{s || 'Tous'}</option>)}</select>
  {rows.map(r=><button key={r._id} className="block w-full text-left bg-white border p-3" onClick={()=>{setSelected(r);setReply('');}}>{r.name} · {r.subject} · {r.status}</button>)}

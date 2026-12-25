@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/Modal';
+import { useConfirm } from '../../../components/ConfirmationProvider';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 export default function AdminNewsletter(){
+ const confirmAction=useConfirm();
  const {role}=useAuth();
  const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1);
  const [message,setMessage]=useState(''),[subject,setSubject]=useState(''),[text,setText]=useState(''),[selected,setSelected]=useState([]);
@@ -31,7 +33,7 @@ export default function AdminNewsletter(){
    }});
    setDetail(d=>({...d,...r}));setDetailMessage('Informations enregistrées.');await load();
  }catch(e){setDetailMessage(e.message);}}
- async function unsubscribe(){if(!confirm('Désabonner cette personne ?'))return;try{
+ async function unsubscribe(){if(!await confirmAction({message:'Désabonner cette personne ?',label:'Désabonner'}))return;try{
    const r=await apiFetch('/api/newsletter/'+detail._id,{method:'PATCH',body:{status:'unsubscribed'}});
    setDetail(r);setSelected(s=>s.filter(id=>id!==r._id));setDetailMessage('Abonnement désactivé.');await load();
  }catch(e){setDetailMessage(e.message);}}
@@ -40,7 +42,7 @@ export default function AdminNewsletter(){
    setNote('');setNotesPage(1);await loadNotes(detail._id,1);
  }catch(e){setDetailMessage(e.message);}}
  async function invite(){
-   if(!confirm(detail.accountInvitationPending?'Renvoyer une invitation à cet abonné ?':'Créer ou associer un compte pour cet abonné ?'))return;
+   if(!await confirmAction({message:detail.accountInvitationPending?'Renvoyer une invitation à cet abonné ?':'Créer ou associer un compte pour cet abonné ?'}))return;
    setInviting(true);try{
      const r=await apiFetch('/api/newsletter/'+detail._id+'/account',{method:'POST'});
      setDetail(d=>({...d,user:r.user,accountInvitationPending:r.invitationPending,accountActive:r.active}));
@@ -48,7 +50,7 @@ export default function AdminNewsletter(){
      await load();
    }catch(e){setDetailMessage(e.message);}finally{setInviting(false);}
  }
- async function send(e){e.preventDefault();if(!confirm('Mettre ces e-mails en file d’envoi ?'))return;try{
+ async function send(e){e.preventDefault();if(!await confirmAction({message:'Mettre ces e-mails en file d’envoi ?',label:'Envoyer'}))return;try{
    const r=await apiFetch('/api/newsletter/broadcast',{method:'POST',body:{subject,text,...(selected.length?{subscriberIds:selected}:{})}});
    setMessage(r.queued+' e-mails en attente.');setSelected([]);
  }catch(e){setMessage(e.message);}}

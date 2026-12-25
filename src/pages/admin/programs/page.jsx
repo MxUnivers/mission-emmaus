@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/Modal';
+import { useConfirm } from '../../../components/ConfirmationProvider';
+import LanguageTabs from '../../../components/LanguageTabs';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage } from '../../../lib/imagekit';
 
@@ -9,6 +11,7 @@ const empty = () => ({ title: {}, description: {}, day: {}, location: {}, startT
 const webUrl = value => /^https?:\/\//i.test(value || '') ? value : '';
 
 export default function AdminPrograms() {
+  const confirmAction = useConfirm();
   const [rows, setRows] = useState([]), [page, setPage] = useState(1), [pages, setPages] = useState(1);
   const [form, setForm] = useState(null), [lang, setLang] = useState('fr');
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
@@ -40,7 +43,7 @@ export default function AdminPrograms() {
     } catch (e) { setMessage(e.message); } finally { setBusy(false); }
   }
   async function archive(row) {
-    if (!window.confirm('Archiver ce programme ?')) return;
+    if (!await confirmAction({message:'Archiver ce programme ?', image:row.image, label:'Archiver'})) return;
     setBusy(true); setMessage('');
     try {
       await apiFetch('/api/programs/' + row._id, { method: 'DELETE' });
@@ -59,7 +62,7 @@ export default function AdminPrograms() {
     </div>)}
     <div className="flex gap-3"><button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</button>{page}/{pages}<button disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Suivant</button></div>
     {form && <Modal title="Programme" onClose={() => setForm(null)}><form className="space-y-3" onSubmit={save}>
-      <div className="flex flex-wrap gap-2">{languages.map(l => <button type="button" key={l} onClick={() => setLang(l)} className={'border px-3 py-1 ' + (lang === l ? 'bg-amber-200' : '')}>{l.toUpperCase()}</button>)}</div>
+      <LanguageTabs codes={languages} value={lang} onChange={setLang}/>
       {localizedFields.map(([key, label]) => <label key={key} className="block">{label} ({lang})
         {key === 'description' ? <textarea className="border w-full p-2" value={form[key]?.[lang] || ''} onChange={e => translate(key, e.target.value)} />
           : <input className="border w-full p-2" required={key === 'title' && lang === 'fr'} value={form[key]?.[lang] || ''} onChange={e => translate(key, e.target.value)} />}

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/Modal';
+import { useConfirm } from '../../../components/ConfirmationProvider';
+import LanguageTabs from '../../../components/LanguageTabs';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTranslation } from '../../../hooks/useTranslation';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 export default function AdminTranslations(){
+ const confirmAction=useConfirm();
  const {role}=useAuth(),{refreshContent}=useTranslation();
  const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1);
  const [search,setSearch]=useState(''),[filter,setFilter]=useState('');
@@ -31,7 +34,7 @@ export default function AdminTranslations(){
    });
    setForm(null);setMessage('Traduction enregistrée.');refreshContent();await load();
  }catch(e){setMessage(e.message);}finally{setBusy(false);}}
- async function remove(){if(!confirm('Supprimer cette traduction ?'))return;setBusy(true);try{
+ async function remove(){if(!await confirmAction({message:'Supprimer cette traduction ?',label:'Supprimer'}))return;setBusy(true);try{
    await apiFetch('/api/translations/'+form._id,{method:'DELETE'});
    setForm(null);setMessage('Traduction supprimée.');refreshContent();await load();
  }catch(e){setMessage(e.message);}finally{setBusy(false);}}
@@ -52,8 +55,7 @@ export default function AdminTranslations(){
      {['namespace','key','description'].map(k=><label key={k} className="block">{k}
        <input className="border p-2 w-full" required={k!=='description'} disabled={!!form._id && k!=='description'}
          value={form[k] || ''} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
-     <div className="flex flex-wrap gap-1">{langs.map(l=><button key={l} type="button"
-       className={'border px-3 py-1 '+(lang===l?'bg-amber-200':'')} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</div>
+     <LanguageTabs codes={langs} value={lang} onChange={setLang}/>
      <label className="block">Texte ({lang})<textarea className="border p-2 w-full" value={form.values?.[lang] || ''}
        onChange={e=>setForm({...form,values:{...form.values,[lang]:e.target.value}})}/></label>
      <div className="flex gap-3"><button disabled={busy} className="bg-amber-500 px-4 py-2">Enregistrer</button>

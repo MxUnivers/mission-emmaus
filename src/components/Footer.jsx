@@ -3,20 +3,13 @@ import { siteSettings, contactValues } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 import PageActions from './PageActions';
 import PageExtras from './PageExtras';
+import LanguageFlag from './LanguageFlag';
+import { languages } from '../lib/languages';
 
 export default function Footer() {
   const navigate=useNavigate();
   const { t, lang, changeLang, blocks } = useTranslation();
 
-  const languages = [
-    { code: 'fr', flag: '🇫🇷' },
-    { code: 'en', flag: '🇬🇧' },
-    { code: 'de', flag: '🇩🇪' },
-    { code: 'zh', flag: '🇨🇳' },
-    { code: 'es', flag: '🇪🇸' },
-    { code: 'it', flag: '🇮🇹' },
-    { code: 'pt', flag: '🇵🇹' },
-  ];
 
   const quickLinks = [
     { label: t('nav.home'), path: '/' },
@@ -187,6 +180,7 @@ export default function Footer() {
                 {languages.map((l) => (
                   <button
                     key={l.code}
+                    title={l.name}
                     onClick={() => changeLang(l.code)}
                     className={`px-2 py-1 rounded text-sm transition-colors whitespace-nowrap cursor-pointer ${
                       lang === l.code
@@ -194,7 +188,7 @@ export default function Footer() {
                         : 'text-inherit opacity-80 hover:text-white hover:bg-white/10'
                     }`}
                   >
-                    <span className="mr-1">{l.flag}</span>
+                    <LanguageFlag code={l.code} className="mr-1" />
                     <span className="uppercase text-xs">{l.code}</span>
                   </button>
                 ))}

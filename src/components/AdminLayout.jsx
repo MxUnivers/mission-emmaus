@@ -5,6 +5,15 @@ import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
 import { siteSettings } from '../config/settings';
 import NotificationBell from './NotificationBell';
+import LanguageFlag from './LanguageFlag';
+import { languages, languageName } from '../lib/languages';
+
+const menuGroups = [
+  { label:'Vue générale', paths:['/admin'] },
+  { label:'Contenus du site', paths:['/admin/pages','/admin/events','/admin/programs','/admin/communities','/admin/gallery','/admin/videos','/admin/testimonials','/admin/translations'] },
+  { label:'Communauté', paths:['/admin/messages','/admin/comments','/admin/requests','/admin/newsletter'] },
+  { label:'Comptes et réglages', paths:['/admin/users','/admin/members','/admin/settings'] }
+];
 
 export default function AdminLayout() {
   const { user, logout, role, isAdmin, loading } = useAuth();
@@ -86,15 +95,6 @@ export default function AdminLayout() {
     { path: '/admin/settings', icon: 'ri-settings-3-line', label: t('admin.settings') },
   ];
 
-  const languages = [
-    { code: 'fr', label: 'FR' },
-    { code: 'en', label: 'EN' },
-    { code: 'de', label: 'DE' },
-    { code: 'zh', label: 'ZH' },
-    { code: 'es', label: 'ES' },
-    { code: 'it', label: 'IT' },
-    { code: 'pt', label: 'PT' },
-  ];
 
   const handleLogout = async () => {
     await logout();
@@ -110,7 +110,7 @@ export default function AdminLayout() {
       <div className="flex flex-col h-full">
         <div className="flex items-center justify-between p-4 border-b border-white/10">
           <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Playfair Display, serif' }}>
-            Admin
+            Administration
           </h2>
           <button
             className="lg:hidden text-white w-6 h-6 flex items-center justify-center"
@@ -121,11 +121,16 @@ export default function AdminLayout() {
         </div>
 
         <nav className="p-3 space-y-1 overflow-y-auto flex-1">
-          {menuItems.filter(item=>{
+          {menuGroups.map(group=>{
+            const items=group.paths.map(path=>menuItems.find(item=>item.path===path)).filter(Boolean).filter(item=>{
             if(['admin','superadmin'].includes(role)) return true;
             if(role==='support') return ['/admin','/admin/messages','/admin/comments','/admin/requests','/admin/newsletter'].includes(item.path);
             return !['/admin/users','/admin/members','/admin/requests','/admin/newsletter'].includes(item.path);
-          }).map((item) => {
+            });
+            if(!items.length)return null;
+            return <div key={group.label} className="pb-3">
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-white/50">{group.label}</p>
+              {items.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <Link
@@ -144,6 +149,8 @@ export default function AdminLayout() {
                 {item.label}
               </Link>
             );
+              })}
+            </div>;
           })}
         </nav>
 
@@ -155,8 +162,8 @@ export default function AdminLayout() {
               className="w-full flex items-center justify-between px-3 py-2 rounded-md text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors"
             >
               <span className="flex items-center gap-2">
-                <i className="ri-global-line"></i>
-                {languages.find((l) => l.code === lang)?.label}
+                <LanguageFlag code={lang} />
+                {languageName(lang)}
               </span>
               <i className={langMenuOpen ? 'ri-arrow-up-s-line text-xs' : 'ri-arrow-down-s-line text-xs'}></i>
             </button>
@@ -173,7 +180,7 @@ export default function AdminLayout() {
                       lang === l.code ? 'text-amber-600 font-medium bg-amber-50' : 'text-gray-700'
                     }`}
                   >
-                    <span>{l.label}</span>
+                    <span className="flex items-center gap-2"><LanguageFlag code={l.code}/>{l.name}</span>
                     {lang === l.code && <i className="ri-check-line text-amber-600"></i>}
                   </button>
                 ))}
@@ -216,7 +223,7 @@ export default function AdminLayout() {
             <i className="ri-menu-line text-xl"></i>
           </button>
           <h1 className="text-sm font-semibold" style={{ color: siteSettings.colors.text }}>
-            Admin
+            {menuItems.find(item=>item.path===location.pathname)?.label || 'Administration'}
           </h1>
           <div className="ml-auto"><NotificationBell user={user} dark/></div>
         </header>
