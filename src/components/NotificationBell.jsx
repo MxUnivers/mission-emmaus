@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, apiUrl, getToken } from '../lib/api';
 import { useTranslation } from '../hooks/useTranslation';
+import { useAuth } from '../hooks/useAuth';
 
 export default function NotificationBell({ user, dark }) {
   const {lang,t}=useTranslation();
+  const {refreshRole}=useAuth();
   const [items,setItems]=useState([]);
   const [open,setOpen]=useState(false);
   const [error,setError]=useState('');
@@ -23,9 +25,17 @@ export default function NotificationBell({ user, dark }) {
           const response=await fetch(apiUrl+'/api/notifications/stream',{
             headers:{Authorization:'Bearer '+getToken()},signal:controller.signal
           });
-          if(response.status===401)return;
+          if(response.status===401){
+            await refreshRole().catch(()=>{});
+            if(!getToken())return;
+            throw Error('Session à renouveler');
+          }
           if(!response.ok || !response.body)throw Error('Connexion indisponible');
+          // Un changement de rôle ferme le flux précédent. Relire les droits à la reconnexion.
+          await refreshRole().catch(()=>{});
+          if(controller.signal.aborted)return;
           update();
+          window.dispatchEvent(new CustomEvent('emmaus:state',{detail:'*'}));
           const reader=response.body.getReader();
           const decoder=new TextDecoder();let buffer='';
           try{
@@ -35,7 +45,13 @@ export default function NotificationBell({ user, dark }) {
               let end;
               while((end=buffer.indexOf('\n\n'))!==-1){
                 const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);
-                if(frame.includes('data:'))update();
+                const data=frame.split('\n').find(line=>line.startsWith('data:'));
+                if(!data)continue;
+                try {
+                  const event=JSON.parse(data.slice(5).trim());
+                  if(event.type==='state')window.dispatchEvent(new CustomEvent('emmaus:state',{detail:event.id}));
+                  else update();
+                } catch {}
               }
             }
           }finally{reader.releaseLock();}
@@ -47,7 +63,7 @@ export default function NotificationBell({ user, dark }) {
     const interval=setInterval(update,60000);
     window.addEventListener('focus',update);
     return ()=>{controller.abort();clearTimeout(timer);clearInterval(interval);window.removeEventListener('focus',update);};
-  },[user,refresh]);
+  },[user,refresh,refreshRole]);
   async function markRead(){
     try{await apiFetch('/api/notifications/read',{method:'POST'});setItems([]);setError('');}
     catch(e){setError(e.message);}

@@ -4,6 +4,7 @@ import { useConfirm } from '../../../components/ConfirmationProvider';
 import LanguageTabs from '../../../components/LanguageTabs';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage } from '../../../lib/imagekit';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 
 const languages = ['fr', 'en', 'de', 'zh', 'es', 'it', 'pt'];
 const localizedFields = [['title', 'Titre'], ['description', 'Description'], ['day', 'Jour'], ['location', 'Lieu']];
@@ -15,6 +16,7 @@ export default function AdminPrograms() {
   const [rows, setRows] = useState([]), [page, setPage] = useState(1), [pages, setPages] = useState(1);
   const [form, setForm] = useState(null), [lang, setLang] = useState('fr');
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
+  useAdminResourceUpdates('programs', () => setRevision(v => v + 1));
   useEffect(() => {
     let live = true;
     apiFetch('/api/programs?limit=30&page=' + page, { lang: 'raw' }).then(r => {

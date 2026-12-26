@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { translations } from '../config/translations';
-import { apiFetch } from '../lib/api';
+import { apiFetch, apiUrl } from '../lib/api';
 const localeMap = { fr:'fr-FR', en:'en-US', de:'de-DE', zh:'zh-CN', es:'es-ES', it:'it-IT', pt:'pt-PT' };
 function initialLanguage(){
   try{
@@ -37,6 +37,29 @@ export function TranslationProvider({children}) {
   const reloadSettings=useCallback(()=>setSettingsReloadVersion(v=>v+1),[]);
   const [settingsVersion,setSettingsVersion]=useState(0);
   const refreshSettings=useCallback(()=>setSettingsVersion(v=>v+1),[]);
+  const [publicVersions,setPublicVersions]=useState({});
+  useEffect(()=>{
+    const resources=new Set(['events','videos','gallery','programs','communities','testimonials','pages','settings','translations']);
+    let connected=false,source;
+    function refresh(resource='*'){
+      if(resource!=='*' && !resources.has(resource))return;
+      setPublicVersions(v=>({...v,[resource]:(v[resource] || 0)+1}));
+      if(['*','pages','translations'].includes(resource))refreshContent();
+      if(['*','settings'].includes(resource))reloadSettings();
+    }
+    if(typeof EventSource!=='undefined'){
+      source=new EventSource(apiUrl+'/api/content/stream');
+      source.onopen=()=>{connected=true;};
+      source.onerror=()=>{connected=false;};
+      source.addEventListener('content',event=>{
+        try{refresh(JSON.parse(event.data).resource);}catch{}
+      });
+    }
+    function onFocus(){if(!connected && !document.hidden)refresh();}
+    const timer=setInterval(onFocus,60000);
+    window.addEventListener('focus',onFocus);
+    return()=>{source?.close();clearInterval(timer);window.removeEventListener('focus',onFocus);};
+  },[refreshContent,reloadSettings]);
   useEffect(() => {
     let live=true;
     setBlocks({});
@@ -82,6 +105,11 @@ export function TranslationProvider({children}) {
     }catch{}
   },[]);
   return <TranslationContext.Provider value={{lang,t,changeLang,locale:localeMap[lang] || 'fr-FR',blocks,
-    settingsVersion,refreshSettings,settingsReloadVersion,reloadSettings,refreshContent}}>{children}</TranslationContext.Provider>;
+    settingsVersion,refreshSettings,settingsReloadVersion,reloadSettings,refreshContent,publicVersions}}>{children}</TranslationContext.Provider>;
 }
 export function useTranslation() { return useContext(TranslationContext); }
+
+export function useContentRevision(resource) {
+  const {publicVersions}=useTranslation();
+  return (publicVersions['*'] || 0)+':'+(publicVersions[resource] || 0);
+}

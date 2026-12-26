@@ -1,4 +1,5 @@
 import SiteSettingsLoader from './components/SiteSettingsLoader';
+import DocumentTitle from './components/DocumentTitle';
 import { ConfirmationProvider } from './components/ConfirmationProvider';
 import NewsletterPopup from './components/NewsletterPopup';
 import { BrowserRouter } from "react-router-dom";
@@ -40,6 +41,7 @@ function App() {
     <TranslationProvider>
       <SiteSettingsLoader><AuthProvider>
         <BrowserRouter basename={__BASE_PATH__}>
+          <DocumentTitle />
           <ScrollHandler />
           <ConfirmationProvider><AppShell /></ConfirmationProvider>
         </BrowserRouter>

@@ -3,11 +3,13 @@ import { useConfirm } from '../../../components/ConfirmationProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { useSearchParams } from 'react-router-dom';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 export default function AdminMessages(){
  const confirmAction=useConfirm();
  const [params,setParams]=useSearchParams();const messageId=params.get('message');
  const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[status,setStatus]=useState(''),[selected,setSelected]=useState(null),[reply,setReply]=useState(''),[message,setMessage]=useState('');
  async function load(){const r=await apiFetch('/api/messages?page='+page+'&limit=20'+(status?'&status='+status:''));setRows(r.data);setPages(r.pagination.pages);}
+ useAdminResourceUpdates('messages',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{load().catch(e=>setMessage(e.message));},[page,status]);
  useEffect(()=>{let live=true;if(!messageId)return()=>{live=false;};
    apiFetch('/api/messages/'+encodeURIComponent(messageId)).then(r=>{if(live){setSelected(r);setReply('');}})

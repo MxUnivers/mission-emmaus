@@ -8,9 +8,11 @@ export default function SiteSettingsLoader({children}){
  useEffect(()=>{let live=true;apiFetch('/api/settings',{lang}).then(s=>{
    if(!live)return;
    Object.assign(siteSettings,structuredClone(defaults));
-   for(const key of ['siteName','tagline','logoAlt','newsletterImage','phone','whatsapp','address','vision','mission'])
+   for(const key of ['siteName','tagline','logoAlt','newsletterImage','phone','whatsapp','address','vision','mission','homeMediaOrder'])
      if(s[key]!=null)siteSettings[key]=s[key];
    siteSettings.logo=s.logo || defaults.logo;
+   const icon=document.querySelector('link[rel="icon"]');
+   if(icon)icon.href=siteSettings.logo;
    for(const key of ['colors','social','serviceTimes','pastor'])siteSettings[key]={...defaults[key],...(s[key] || {})};
    for(const [list,legacy] of [['phones','phone'],['whatsappNumbers','whatsapp'],['addresses','address']]){
      siteSettings[legacy]=s[legacy] || '';

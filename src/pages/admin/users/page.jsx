@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
 import WritingsList from '../../../components/WritingsList';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 export default function AdminUsers({members=false}){
  const confirmAction=useConfirm();
  const {user}=useAuth();const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[selected,setSelected]=useState(null),[creating,setCreating]=useState(false),[message,setMessage]=useState('');
@@ -17,6 +18,7 @@ export default function AdminUsers({members=false}){
    return()=>{live=false;};
  },[selected?._id,notesPage]);
  async function load(){const r=await apiFetch('/api/users?page='+page+'&limit=20'+(members?'&role=visitor':''));setRows(r.data);setPages(r.pagination.pages);}
+ useAdminResourceUpdates('users',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{load().catch(e=>setMessage(e.message));},[page,members]);
  async function update(id,body){try{const r=await apiFetch('/api/users/'+id,{method:'PATCH',body});setSelected(r);await load();setMessage('Compte mis à jour.');}catch(e){setMessage(e.message);}}
  async function create(e){e.preventDefault();if(form.role==='superadmin' && !await confirmAction('Créer un compte avec les droits de superadministrateur ?'))return;try{await apiFetch('/api/users',{method:'POST',body:form});setCreating(false);setForm({name:'',email:'',password:'',role:'visitor'});await load();setMessage('Compte créé.');}catch(e){setMessage(e.message);}}
@@ -39,7 +41,7 @@ export default function AdminUsers({members=false}){
  {profileFields.map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={profile[k] || ''} onChange={e=>setProfile(p=>({...p,[k]:e.target.value}))}/></label>)}
  <button className="border px-3 py-2">Enregistrer les informations</button></form>
  <form onSubmit={resetPassword}><label>Nouveau mot de passe<input required minLength={8} type="password" className="border p-2 w-full" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="border px-3 py-2">Modifier le mot de passe</button></form>
- <WritingsList key={selected._id} endpoint={'/api/comments/author/'+selected._id} title="Écrits du compte"/>
+ <WritingsList key={selected._id} endpoint={'/api/comments/author/'+selected._id} title="Écrits du compte" editable/>
  <h3>Notes</h3>{notes.map(n=><p key={n._id}>{n.text} · {new Date(n.createdAt).toLocaleDateString()}</p>)}
  <div className="flex gap-3"><button disabled={notesPage<=1} onClick={()=>setNotesPage(p=>p-1)}>Précédent</button>{notesPage}/{notesPages}<button disabled={notesPage>=notesPages} onClick={()=>setNotesPage(p=>p+1)}>Suivant</button></div>
  <textarea className="border w-full p-2" value={note} onChange={e=>setNote(e.target.value)}/><button onClick={addNote} disabled={!note.trim()}>Ajouter une note</button></article></Modal>}

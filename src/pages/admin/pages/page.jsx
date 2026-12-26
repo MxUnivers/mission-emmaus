@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage, uploadFile } from '../../../lib/imagekit';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 const langs=['fr','en','de','zh','es','it','pt'];
 const pages=['home','about','communities','programs','events','gallery','videos','contact','footer','legal'];
 const fields=['title','subtitle','content','content2','content3','ctaLabel','ctaLabel2'];
@@ -24,6 +25,7 @@ export default function AdminPages(){
    const r=await apiFetch('/api/pages?limit=20&page='+pageIndex+(filter==='all'?'':'&pageSlug='+encodeURIComponent(filter)),{lang:'raw'});
    setRows(r.data);setTotalPages(r.pagination.pages);
  }
+ useAdminResourceUpdates('pages',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{load().catch(e=>setMessage(e.message));},[pageIndex,filter]);
  function edit(row){setForm(row?{...row}:{key:'',page:filter==='all'?'home':filter,section:'',isPublished:true});setItems(row?.items || []);setAttachments(row?.attachments || []);setMessage('');}
  async function openBlock(key,page,section,defaults={}){

@@ -1,30 +1,35 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { useTranslation } from '../../../hooks/useTranslation.jsx';
+import { useTranslation, useContentRevision } from '../../../hooks/useTranslation.jsx';
 import ContentComments from '../../../components/ContentComments';
-import { dataClient } from '../../../lib/dataClient';
+import PhotoViewer from '../../../components/PhotoViewer';
+import { apiFetch } from '../../../lib/api';
 import { mapGalleryFolder } from '../../../lib/mapDbData';
 
 function GalleryDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { t } = useTranslation();
-  const [previewImage, setPreviewImage] = useState(null);
+  const { t, lang } = useTranslation();
+  const revision=useContentRevision('gallery');
+  const [previewIndex, setPreviewIndex] = useState(null);
   const [folder, setFolder] = useState(null);
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let live=true;
     const fetchGallery=async()=>{
       try{
-        const {data,error}=await dataClient.from('gallery_folders').select('*').eq('id',id).maybeSingle();
-        if(error)throw error;
-        setFolder(data ? mapGalleryFolder(data) : null);
-        setImages((data?.images || []).map(i=>i.imageUrl));
-      }catch{setFolder(null);setImages([]);}finally{setLoading(false);}
+        const data=await apiFetch('/api/gallery/folders/'+encodeURIComponent(id),{lang,anonymous:true});
+        if(!live)return;
+        setFolder(mapGalleryFolder(data));
+        setImages(data.images || []);
+        setPreviewIndex(i=>i!==null && i>=(data.images || []).length?null:i);
+      }catch{if(live){setFolder(null);setImages([]);setPreviewIndex(null);}}finally{if(live)setLoading(false);}
     };
     fetchGallery();
-  }, [id]);
+    return()=>{live=false;};
+  }, [id,lang,revision]);
 
   if (loading) {
     return (
@@ -80,20 +85,22 @@ function GalleryDetail() {
           <div className="max-w-6xl mx-auto">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
               {images.map((img, index) => (
-                <div
-                  key={index}
+                <button
+                  type="button"
+                  key={img._id || index}
+                  aria-label={`${folder.name} ${index+1}`}
                   className="group relative rounded-xl overflow-hidden cursor-pointer aspect-[4/3]"
-                  onClick={() => setPreviewImage(img)}
+                  onClick={() => setPreviewIndex(index)}
                 >
                   <img
-                    src={img}
-                    alt={`${folder.name} ${index + 1}`}
+                    src={img.imageUrl}
+                    alt={img.caption || `${folder.name} ${index + 1}`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                     <i className="ri-zoom-in-line text-white text-2xl opacity-0 group-hover:opacity-100 transition-opacity"></i>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
             {images.length === 0 && (
@@ -108,26 +115,8 @@ function GalleryDetail() {
 
       <ContentComments type="gallery" id={id} key={id}/>
 
-      {/* Image Preview Modal */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
-          onClick={() => setPreviewImage(null)}
-        >
-          <button
-            className="absolute top-4 right-4 text-white/80 hover:text-white text-2xl"
-            onClick={() => setPreviewImage(null)}
-          >
-            <i className="ri-close-line"></i>
-          </button>
-          <img
-            src={previewImage}
-            alt="Preview"
-            className="max-w-full max-h-[90vh] object-contain rounded-lg"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+      {previewIndex!==null && <PhotoViewer photos={images} index={previewIndex} title={folder.name}
+        onChange={setPreviewIndex} onClose={()=>setPreviewIndex(null)} />}
     </div>
   );
 }

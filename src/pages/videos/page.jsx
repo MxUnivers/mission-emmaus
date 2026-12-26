@@ -8,18 +8,19 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../../lib/api';
 import ContentComments from '../../components/ContentComments';
-import { useTranslation } from '../../hooks/useTranslation.jsx';
+import { useTranslation, useContentRevision } from '../../hooks/useTranslation.jsx';
 import { useApiData } from '../../hooks/useApiData.jsx';
 import { mapVideo } from '../../lib/mapDbData';
 
 function Videos() {
   const [page,setPage]=useState(1);
   const { t, lang, locale, blocks } = useTranslation();
+  const revision=useContentRevision('videos');
   const navigate = useNavigate();
   const [params,setParams]=useSearchParams();
   const selectedId=params.get('video');
   const [activeVideo, setActiveVideo] = useState(null);
-  const { data: dbVideos, total, loading } = useApiData('videos', { orderBy: 'created_at', ascending: false , page, limit:12});
+  const { data: dbVideos, total, loading } = useApiData('videos', { orderBy: 'order', ascending: true , page, limit:12});
   const videos = dbVideos.map(mapVideo);
 
   useEffect(()=>{
@@ -29,7 +30,7 @@ function Videos() {
       if(live)setActiveVideo(mapVideo({...video,id:video._id}));
     }).catch(()=>{if(live)setActiveVideo(null);});
     return()=>{live=false;};
-  },[selectedId,lang]);
+  },[selectedId,lang,revision]);
   function selectVideo(video){
     const next=new URLSearchParams(params);
     if(video)next.set('video',video.id);else next.delete('video');

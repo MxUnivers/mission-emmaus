@@ -1,9 +1,10 @@
-import { useTranslation } from './useTranslation';
+import { useTranslation, useContentRevision } from './useTranslation';
 import { useState, useEffect } from 'react';
 import { dataClient } from '../lib/dataClient';
 
 export function useApiData(table, options = {}) {
   const { lang } = useTranslation();
+  const revision=useContentRevision(table==='gallery_folders'?'gallery':table);
   const [data, setData] = useState([]);
   const [total,setTotal]=useState(0);
   const [loading, setLoading] = useState(true);
@@ -32,7 +33,7 @@ export function useApiData(table, options = {}) {
 
     fetchData();
     return ()=>{live=false;};
-  }, [table, orderBy, ascending, limit, page, period, select, lang]);
+  }, [table, orderBy, ascending, limit, page, period, select, lang, revision]);
 
   return { data, loading, error, total };
 }

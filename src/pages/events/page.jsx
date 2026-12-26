@@ -13,7 +13,7 @@ function Events() {
   const { t, locale, blocks } = useTranslation();
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
-  const { data: dbEvents, total, loading } = useApiData('events', { orderBy: 'date', ascending: true , page, limit:12, period:filter==='all'?null:filter});
+  const { data: dbEvents, total, loading } = useApiData('events', { orderBy: 'order', ascending: true , page, limit:12, period:filter==='all'?null:filter});
   const events = (dbEvents.map(mapEvent));
 
   const handleNav = (path) => {

@@ -5,6 +5,7 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 export default function AdminTranslations(){
@@ -19,6 +20,7 @@ export default function AdminTranslations(){
    const r=await apiFetch('/api/translations?'+q);
    setRows(r.data);setPages(r.pagination.pages);
  }
+ useAdminResourceUpdates('translations',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{let live=true;
    const q=new URLSearchParams({flat:'true',lang:'raw',page:String(page),limit:'25'});
    if(filter)q.set('search',filter);

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 export default function AdminRequests(){
  const [type,setType]=useState('community-registrations'),[page,setPage]=useState(1),[pages,setPages]=useState(1),[rows,setRows]=useState([]),[selected,setSelected]=useState(null),[message,setMessage]=useState('');
  async function load(){const r=await apiFetch('/api/'+type+'?page='+page+'&limit=20');setRows(r.data);setPages(r.pagination.pages);}
+ useAdminResourceUpdates('requests',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{load().catch(e=>setMessage(e.message));},[type,page]);
  async function update(status){try{await apiFetch('/api/'+type+'/'+selected._id+'/status',{method:'PATCH',body:{status}});setSelected(null);await load();setMessage('Statut enregistré.');}catch(e){setMessage(e.message);}}
  return <section className="space-y-4"><h1 className="text-2xl font-bold">Demandes et rendez-vous</h1>{message && <p role="status">{message}</p>}

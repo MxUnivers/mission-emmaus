@@ -3,6 +3,7 @@ import Modal from '../../../components/Modal';
 import { useConfirm } from '../../../components/ConfirmationProvider';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 export default function AdminNewsletter(){
@@ -14,6 +15,7 @@ export default function AdminNewsletter(){
  const [notes,setNotes]=useState([]),[notesPage,setNotesPage]=useState(1),[notesPages,setNotesPages]=useState(1);
  const [inviting,setInviting]=useState(false);
  async function load(){const r=await apiFetch('/api/newsletter?page='+page+'&limit=20');setRows(r.data);setPages(r.pagination.pages);}
+ useAdminResourceUpdates('newsletter',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{let live=true;apiFetch('/api/newsletter?page='+page+'&limit=20').then(r=>{
    if(live){setRows(r.data);setPages(r.pagination.pages);}
  }).catch(e=>live&&setMessage(e.message));return()=>{live=false;};},[page]);

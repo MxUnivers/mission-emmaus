@@ -69,6 +69,8 @@ export default defineConfig({
   build: {
     sourcemap: false,
     outDir: 'out',
+    // Les anciennes pages en cache peuvent encore demander leurs fichiers nommés par empreinte.
+    emptyOutDir: false,
   },
   resolve: {
     alias: {

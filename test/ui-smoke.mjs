@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { preview as vitePreview } from 'vite';
 import { makeSilentVideo } from './fixtures/silent-video.mjs';
 
 // Les deux projets doivent être installés côte à côte. Aucun accès à la base de production.
@@ -24,6 +24,7 @@ const chromePath=process.env.CHROME_PATH || [
 if(!chromePath)throw new Error('Définissez CHROME_PATH vers Chrome ou Chromium.');
 let mongo,api,web,browser,browserPage,testOutput;
 const errors=[];
+const failedRequests=[];
 try {
   mongo=await MongoMemoryServer.create({
     binary:{version:process.env.MONGOMS_VERSION || '8.0.12',
@@ -47,6 +48,7 @@ try {
   for(const name of mongoose.modelNames())await mongoose.model(name).createCollection();
   await User.create({email:'ui@example.test',password:'ui-test-password-123',role:'superadmin'});
   await User.create({email:'visitor@example.test',password:'visitor-test-password-123',role:'visitor'});
+  const staff=await User.create({email:'staff@example.test',password:'staff-test-password-123',role:'admin'});
   await SiteSettings.create({siteName:'Emmaüs test',vision:{fr:'Vision historique'}});
   const app=createApp();app.locals.missingCollections=[];
   api=app.listen(0,'127.0.0.1');
@@ -57,10 +59,11 @@ try {
     fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),
     'build','--outDir',testOutput,'--emptyOutDir','--logLevel','error'
   ],{stdio:'inherit',env:process.env});
-  web=await preview({logLevel:'error',build:{outDir:testOutput},preview:{host:'127.0.0.1',port:webPort,strictPort:true}});
+  web=await vitePreview({logLevel:'error',build:{outDir:testOutput},preview:{host:'127.0.0.1',port:webPort,strictPort:true}});
   const url='http://127.0.0.1:'+web.httpServer.address().port;
   browser=await chromium.launch({executablePath:chromePath,headless:true,args:['--disable-background-networking']});
   const context=await browser.newContext({viewport:{width:390,height:844}});
+  context.on('requestfailed',request=>failedRequests.push(request.method()+' '+new URL(request.url()).pathname+' '+request.failure()?.errorText));
   let videoFixture,videoUploads=0,imageUploads=0;
   const imageFixture=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==','base64');
   await context.route('**/*',route=>{
@@ -89,12 +92,21 @@ try {
     ?route.continue():route.abort());
   const visitorPage=await visitorContext.newPage();
   await visitorPage.goto(url+'/login');
+  await visitorPage.waitForFunction(()=>document.title==='Connexion · Emmaüs test');
   assert.equal(await visitorPage.getByText('Espace administrateur',{exact:true}).count(),0);
   await visitorPage.locator('input[type=email]').fill('visitor@example.test');
   await visitorPage.locator('input[type=password]').fill('visitor-test-password-123');
   await visitorPage.locator('button[type=submit]').click();
   await visitorPage.waitForURL('**/account');
   await visitorPage.getByRole('heading',{name:'Mon compte'}).waitFor();
+  await visitorPage.getByLabel('Prénom',{exact:true}).fill('Marie');
+  await visitorPage.getByLabel('Nom de famille',{exact:true}).fill('Test');
+  await visitorPage.getByLabel('Téléphone',{exact:true}).fill('0123456789');
+  await visitorPage.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await visitorPage.getByRole('status').getByText('Profil enregistré.').waitFor();
+  await visitorPage.reload();
+  await visitorPage.getByLabel('Prénom',{exact:true}).waitFor();
+  assert.equal(await visitorPage.getByLabel('Prénom',{exact:true}).inputValue(),'Marie');
   await visitorPage.goto(url+'/admin');
   await visitorPage.getByRole('heading',{name:'Accès refusé'}).waitFor();
   await visitorContext.close();
@@ -105,6 +117,31 @@ try {
   await page.locator('button[type=submit]').click();
   await page.waitForURL('**/admin',{waitUntil:'commit',timeout:15000});
   await streamConnected;
+  const adminToken=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
+  const staffContext=await browser.newContext();
+  await staffContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'
+    ?route.continue():route.abort());
+  const staffPage=await staffContext.newPage();
+  await staffPage.goto(url+'/login');
+  await staffPage.locator('input[type=email]').fill('staff@example.test');
+  await staffPage.locator('input[type=password]').fill('staff-test-password-123');
+  const staffStream=staffPage.waitForResponse(r=>r.url().includes('/api/notifications/stream') && r.status()===200);
+  await staffPage.locator('button[type=submit]').click();
+  await staffPage.waitForURL('**/admin');
+  await staffStream;
+  async function changeStaff(body){
+    const response=await fetch(process.env.VITE_API_URL+'/api/users/'+staff._id,{method:'PATCH',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+adminToken},body:JSON.stringify(body)});
+    assert.equal(response.status,200);
+  }
+  await changeStaff({role:'visitor'});
+  await staffPage.getByRole('heading',{name:'Accès refusé'}).waitFor({timeout:20000});
+  const publicStaffStream=staffPage.waitForResponse(r=>r.url().includes('/api/notifications/stream') && r.status()===200);
+  await staffPage.goto(url+'/');
+  await publicStaffStream;
+  await changeStaff({isActive:false});
+  await staffPage.waitForFunction(()=>!localStorage.getItem('emmaus_token'),{},{timeout:20000});
+  await staffContext.close();
   await page.goto(url+'/admin/programs');
   await page.getByRole('button',{name:'+ Ajouter un programme'}).click();
   const programDialog=page.getByRole('dialog',{name:'Programme'});
@@ -145,7 +182,7 @@ try {
   await submitted;
   await contactPage.close();
   await page.getByRole('button',{name:'Notifications',exact:true}).click();
-  await page.getByRole('link',{name:/Renseignement général/}).click();
+  await page.locator('a[href^="/admin/messages?message="]').filter({hasText:'Renseignement général'}).click();
   const contactDialog=page.getByRole('dialog',{name:'Message de contact'});
   await contactDialog.getByText('Message reçu en direct',{exact:true}).waitFor();
   await contactDialog.getByRole('button',{name:'Fermer',exact:true}).first().click();
@@ -163,6 +200,14 @@ try {
   await dialog.getByLabel('content3 (fr)',{exact:true}).fill('Texte complémentaire de la bannière');
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
+  const publicContext=await browser.newContext();
+  await publicContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'
+    ?route.continue():route.abort());
+  const livePreview=await publicContext.newPage();
+  const publicStream=livePreview.waitForResponse(r=>r.url().includes('/api/content/stream') && r.status()===200);
+  await livePreview.goto(url+'/about');
+  await publicStream;
+  await livePreview.getByText('Texte complémentaire de la bannière',{exact:true}).waitFor();
   await page.getByText('Sections des pages',{exact:true}).click();
   await page.getByRole('button',{name:'Gérer Vision',exact:true}).click();
   await dialog.getByLabel('title (fr)',{exact:true}).fill('Vision personnalisée');
@@ -171,6 +216,9 @@ try {
   await dialog.getByLabel('image',{exact:true}).fill('https://example.test/vision.png');
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
+  await livePreview.getByRole('heading',{name:'Vision personnalisée'}).waitFor();
+  await livePreview.getByText('Précision sur la vision',{exact:true}).waitFor();
+  await publicContext.close();
   await page.getByRole('button',{name:'Gérer Face-à-face',exact:true}).click();
   await dialog.getByLabel('content (fr)',{exact:true}).fill('Rencontres de la communauté');
   await dialog.getByRole('button',{name:'Ajouter un élément'}).click();
@@ -226,6 +274,30 @@ try {
   await gallery.waitFor({state:'hidden'});
   await page.getByRole('button',{name:/Galerie de test/}).click();
   await page.getByText('Galerie de test · 0/10 photos').waitFor();
+  const galleryToken=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
+  const apiBase=process.env.VITE_API_URL;
+  const galleryHeaders={'Content-Type':'application/json',Authorization:'Bearer '+galleryToken};
+  const folderList=await (await fetch(apiBase+'/api/gallery/folders?lang=raw',{headers:galleryHeaders})).json();
+  const folderId=folderList.data.find(f=>f.name.fr==='Galerie de test')._id;
+  for(let i=0;i<2;i++){
+    const response=await fetch(apiBase+'/api/gallery/images',{method:'POST',headers:galleryHeaders,
+      body:JSON.stringify({folder:folderId,imageUrl:url+'/test-program.jpg?photo='+i,order:i})});
+    assert.equal(response.status,201);
+  }
+  await page.goto(url+'/gallery/'+folderId);
+  await page.getByRole('button',{name:'Galerie de test 1'}).click();
+  const photoViewer=page.getByRole('dialog',{name:'Galerie de test'});
+  await photoViewer.getByText('1 / 2').waitFor();
+  await page.keyboard.press('ArrowRight');
+  await photoViewer.getByText('2 / 2').waitFor();
+  await photoViewer.getByRole('button',{name:/Précédent/}).click();
+  await photoViewer.getByText('1 / 2').waitFor();
+  await page.keyboard.press('Escape');
+  await photoViewer.waitFor({state:'hidden'});
+  await page.goto(url+'/admin/gallery');
+  await page.getByRole('button',{name:/Galerie de test/}).click();
+  await page.getByRole('button',{name:'Descendre la photo 1'}).click();
+  await page.getByRole('button',{name:'Monter la photo 2'}).waitFor();
   videoFixture=await makeSilentVideo(page);
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Vidéos',exact:true}).click();
@@ -245,6 +317,40 @@ try {
   assert.equal(await page.locator('video').getAttribute('src'),url+'/test-video.webm');
   await page.locator('video').evaluate(v=>{v.muted=true;return v.play();});
   await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0.1);
+  const eventResponse=await fetch(apiBase+'/api/events',{method:'POST',headers:galleryHeaders,
+    body:JSON.stringify({title:{fr:'Événement prioritaire'},date:'2030-01-01',order:1})});
+  assert.equal(eventResponse.status,201);
+  await page.goto(url+'/');
+  await page.locator('#galerie').waitFor();
+  await page.locator('#videos').waitFor();
+  await page.locator('#evenements').waitFor();
+  const mediaIds=()=>page.locator('section[id]').evaluateAll(nodes=>nodes.map(n=>n.id).filter(id=>['galerie','videos','evenements'].includes(id)));
+  assert.deepEqual(await mediaIds(),['galerie','videos','evenements']);
+  await page.goto(url+'/admin/settings');
+  await page.locator('input[name=logo]').fill(url+'/test-program.jpg');
+  const settingsEditorToken=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
+  const concurrentSettings=await fetch(process.env.VITE_API_URL+'/api/settings',{
+    method:'PUT',headers:{Authorization:'Bearer '+settingsEditorToken,'Content-Type':'application/json'},
+    body:JSON.stringify({copyright:'Modification concurrente'})});
+  assert.equal(concurrentSettings.status,200);
+  await page.getByRole('alert').getByText(/Les paramètres ont été modifiés ailleurs/).waitFor();
+  await page.getByRole('button',{name:'Recharger les paramètres'}).click();
+  await page.getByRole('dialog',{name:'Confirmer l’action'}).getByRole('button',{name:'Confirmer'}).click();
+  await page.getByText('Paramètres rechargés.').waitFor();
+  assert.equal(await page.locator('input[name=copyright]').inputValue(),'Modification concurrente');
+  await page.locator('input[name=logo]').fill(url+'/test-program.jpg');
+  await page.locator('input[name=siteName]').fill('Mission Emmaüs test');
+  await page.getByRole('button',{name:'Monter Événements'}).click();
+  await page.getByRole('button',{name:'Monter Événements'}).click();
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await page.getByText('Paramètres enregistrés.').waitFor();
+  await page.goto(url+'/');
+  await page.waitForFunction(()=>document.title==='Mission Emmaüs test');
+  await page.waitForFunction(expected=>document.querySelector('link[rel="icon"]')?.href===expected,url+'/test-program.jpg');
+  await page.locator('#evenements').waitFor();
+  await page.locator('#galerie').waitFor();
+  await page.locator('#videos').waitFor();
+  assert.deepEqual(await mediaIds(),['evenements','galerie','videos']);
   await page.goto(url+'/admin/gallery');
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Administrateurs'}).click();
@@ -280,6 +386,13 @@ try {
   assert.equal(confirmed.status,200);
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Newsletter'}).click();
+  await page.getByRole('button',{name:/subscriber@example.test/}).waitFor();
+  const liveSubscription=await fetch(process.env.VITE_API_URL+'/api/newsletter/subscribe',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:'live-member@example.test',name:'Nouvel abonné',consent:true})
+  });
+  assert.equal(liveSubscription.status,202);
+  await page.getByRole('button',{name:/live-member@example.test/}).waitFor();
   await page.getByRole('button',{name:/subscriber@example.test/}).click();
   const subscriber=page.getByRole('dialog',{name:'Détails de l’abonné'});
   await subscriber.getByLabel('Nouvelle note').fill('Suivi newsletter');
@@ -315,6 +428,7 @@ try {
   await page.locator('footer').getByRole('link',{name:'Document du pied de page'}).waitFor();
   await page.goto(url+'/legal/privacy');
   await page.getByRole('heading',{name:'Confidentialité personnalisée'}).waitFor();
+  await page.waitForFunction(()=>document.title==='Confidentialité personnalisée · Mission Emmaüs test');
   await page.getByRole('link',{name:'Document de confidentialité'}).waitFor();
   await page.goto(url+'/admin/settings');
   for(const selector of ['textarea[name=addresses]','textarea[name=whatsappNumbers]','input[name="social.facebook"]'])
@@ -360,6 +474,15 @@ try {
   await page.getByText('Modifié par la modération',{exact:true}).waitFor();
   await page.goto(url+'/account');
   await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
+  await page.goto(url+'/admin/users');
+  await page.getByRole('button',{name:/ui@example.test/}).click();
+  const userDetails=page.getByRole('dialog',{name:'Détails du compte'});
+  await userDetails.getByRole('button',{name:'Modifier cet écrit'}).click();
+  await userDetails.getByLabel('Texte de l’écrit').fill('Écrit modifié depuis le compte');
+  await userDetails.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await userDetails.getByText('Écrit modifié depuis le compte',{exact:true}).waitFor();
+  await page.goto(url+'/gallery/'+folder._id);
+  await page.getByText('Écrit modifié depuis le compte',{exact:true}).waitFor();
   await page.goto(url+'/activate-account?locale=en&token='+encodeURIComponent(activationToken));
   await page.waitForFunction(()=>!new URLSearchParams(location.search).has('token'));
   await page.getByLabel('Password',{exact:true}).fill('invited-password-12345');
@@ -382,6 +505,7 @@ try {
     console.error('Page :',browserPage.url());
     console.error('Texte :',(await browserPage.locator('body').innerText().catch(()=>'' )).slice(0,1500));
     console.error('Erreurs navigateur :',errors);
+    console.error('Requêtes échouées :',failedRequests.slice(-15));
   }
   throw error;
 } finally {

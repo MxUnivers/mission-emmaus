@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '../../../components/Modal';
 import { apiFetch } from '../../../lib/api';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 
 const labels={pending:'En attente',approved:'Approuvé',rejected:'Refusé'};
 export default function AdminComments(){
@@ -11,6 +12,7 @@ export default function AdminComments(){
     const r=await apiFetch('/api/comments/moderation?page='+page+'&limit=20'+(status?'&status='+status:''));
     setRows(r.data);setPages(r.pagination.pages);
   }
+  useAdminResourceUpdates('comments',()=>load().catch(e=>setMessage(e.message)));
   useEffect(()=>{load().catch(e=>setMessage(e.message));},[status,page]);
   async function moderate(next){
     try{

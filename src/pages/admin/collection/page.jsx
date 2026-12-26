@@ -6,19 +6,20 @@ import LanguageTabs from '../../../components/LanguageTabs';
 import { useConfirm } from '../../../components/ConfirmationProvider';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage } from '../../../lib/imagekit';
+import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
 
 const definitions = {
-  events: { label: 'Événements', fields: ['title*','description*','program*','location*','date:date','startTime','endTime','category','image:image','videoUrl:video'] },
+  events: { label: 'Événements', fields: ['title*','description*','program*','location*','date:date','startTime','endTime','category','image:image','videoUrl:video','order:number'] },
   communities: { label: 'Communautés', fields: ['name*','description*','day*','leader','time','image:image','registrationEnabled:bool','socialLinks.facebook:optionalUrl','socialLinks.instagram:optionalUrl','socialLinks.youtube:optionalUrl','socialLinks.whatsapp:optionalUrl'] },
   testimonials: { label: 'Témoignages', fields: ['name','role*','content*','avatar:image','sortOrder'] },
-  videos: { label: 'Vidéos', fields: ['title*','description*','videoUrl:video','thumbnail:image','category','date:date'] }
+  videos: { label: 'Vidéos', fields: ['title*','description*','videoUrl:video','thumbnail:image','category','date:date','order:number'] }
 };
 const labels = {
   title:'title', description:'description', name:'name', role:'role', content:'content',
   videoUrl:'Lien URL de la vidéo', thumbnail:'Miniature', image:'Image', avatar:'Photo',
   date:'Date', startTime:'Heure de début', endTime:'Heure de fin', category:'Catégorie',
   location:'Lieu', day:'Jour', program:'Programme', leader:'Responsable', time:'Horaire',
-  sortOrder:'Ordre', registrationEnabled:'Inscriptions activées'
+  sortOrder:'Ordre', order:'Ordre de priorité', registrationEnabled:'Inscriptions activées'
 };
 const langs = ['fr','en','de','zh','es','it','pt'];
 const validUrl = value => {
@@ -36,10 +37,12 @@ export default function AdminCollection({ resource }) {
     const r = await apiFetch('/api/'+resource+'?page='+page+'&limit=15', { lang:'raw' });
     setRows(r.data || []); setPages(r.pagination?.pages || 1);
   }
+  useAdminResourceUpdates(resource, () => load().catch(e => setMessage(e.message)));
   useEffect(() => { load().catch(e => setMessage(e.message)); }, [resource,page]);
   function edit(row) {
     setForm(row ? { ...row } : { isPublished:true, isActive:true, appointmentEnabled:false,
-      registrationEnabled:false, ...(resource === 'videos' ? { date:new Date().toISOString().slice(0,10) } : {}) });
+      registrationEnabled:false, ...(['events','videos'].includes(resource) ? {order:100} : {}),
+      ...(resource === 'videos' ? { date:new Date().toISOString().slice(0,10) } : {}) });
     setLang('fr'); setMessage(''); setPreview(false);
   }
   function set(k,v) {
@@ -84,6 +87,7 @@ export default function AdminCollection({ resource }) {
           <div className="space-y-3 p-4">
             <h2 className="font-semibold">{name}</h2>
             <p className="text-sm text-slate-600">{row.isPublished === false ? 'Brouillon' : resource === 'testimonials' ? '' : 'Publié'}</p>
+            {['events','videos'].includes(resource) && <p className="text-sm text-slate-600">Priorité {row.order ?? 100}</p>}
             <div className="flex flex-wrap gap-3">
               <button type="button" className="rounded border px-3 py-1.5" onClick={() => edit(row)}>Modifier</button>
               <button type="button" className="rounded border px-3 py-1.5 text-red-700" onClick={() => remove(row)}>Archiver</button>
@@ -110,9 +114,11 @@ export default function AdminCollection({ resource }) {
           if (type==='bool') return <label key={k} className="block"><input type="checkbox" checked={Boolean(form[k])} onChange={e=>set(k,e.target.checked)} /> {labels[k] || k}</label>;
           return <div key={k} className="space-y-2">
             <label className="block">{labels[k] || k}
-              <input className="mt-1 w-full rounded border p-2" type={type==='date'?'date':['optionalUrl','video'].includes(type)?'url':'text'}
-                required={type==='date' || (type==='video' && resource==='videos')} value={type==='date' ? (get(k)||'').slice(0,10) : get(k)||''}
-                onChange={e => { set(k,e.target.value); if(type==='video') setPreview(false); }} />
+              <input className="mt-1 w-full rounded border p-2" type={type==='date'?'date':type==='number'?'number':['optionalUrl','video'].includes(type)?'url':'text'}
+                min={type==='number'?0:undefined} max={type==='number'?9999:undefined}
+                required={type==='date' || type==='number' || (type==='video' && resource==='videos')} value={type==='date' ? (get(k)||'').slice(0,10) : get(k) ?? ''}
+                onChange={e => { set(k,type==='number'?Number(e.target.value):e.target.value); if(type==='video') setPreview(false); }} />
+              {type==='number' && <span className="block text-xs text-slate-600">Les nombres les plus petits apparaissent en premier.</span>}
             </label>
             {type==='image' && <>
               <label className="block text-sm">Téléverser une image

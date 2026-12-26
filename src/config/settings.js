@@ -1,6 +1,7 @@
 export const siteSettings = {
   // Informations de base
   siteName: "Emmaüs",
+  homeMediaOrder: ['gallery','videos','events'],
   tagline: "Une église, une famille, une mission",
   
   // Logo

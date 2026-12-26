@@ -12,7 +12,7 @@ function Gallery() {
   const [page,setPage]=useState(1);
   const { t, blocks } = useTranslation();
   const navigate = useNavigate();
-  const { data: dbFolders, total, loading } = useApiData('gallery_folders', { orderBy: 'name', ascending: true , page, limit:12});
+  const { data: dbFolders, total, loading } = useApiData('gallery_folders', { orderBy: 'order', ascending: true , page, limit:12});
   const folders = dbFolders.map(mapGalleryFolder);
 
   const handleNav = (path) => {

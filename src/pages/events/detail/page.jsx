@@ -2,12 +2,13 @@ import ReactPlayer from '../../../components/VideoPlayer';
 import EventGalleries from '../../../components/EventGalleries';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { useTranslation } from '../../../hooks/useTranslation.jsx';
-import { dataClient } from '../../../lib/dataClient';
+import { useTranslation, useContentRevision } from '../../../hooks/useTranslation.jsx';
+import { apiFetch } from '../../../lib/api';
 import { mapEvent } from '../../../lib/mapDbData';
 
 function EventDetail() {
-  const { t, locale } = useTranslation();
+  const { t, locale, lang } = useTranslation();
+  const revision=useContentRevision('events');
   const { id } = useParams();
   const navigate = useNavigate();
   const [showProgram, setShowProgram] = useState(false);
@@ -15,23 +16,20 @@ function EventDetail() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let live=true;
     const fetchEvent = async () => {
       try {
-        const { data, error } = await dataClient.from('events').select('*').eq('id', id).maybeSingle();
-        if (error) throw error;
-        if (data) {
-          setEvent(mapEvent(data));
-        } else {
-          setEvent(null);
-        }
+        const data=await apiFetch('/api/events/'+encodeURIComponent(id),{lang,anonymous:true});
+        if(live)setEvent(mapEvent(data));
       } catch (e) {
-        setEvent(null);
+        if(live)setEvent(null);
       } finally {
-        setLoading(false);
+        if(live)setLoading(false);
       }
     };
     fetchEvent();
-  }, [id]);
+    return()=>{live=false;};
+  }, [id,lang,revision]);
 
   if (loading) {
     return (
