@@ -1,81 +1,209 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from '../../../components/Modal';
 import LanguageTabs from '../../../components/LanguageTabs';
-import { useEffect, useState } from 'react';
+import AdminThumbnail from '../../../components/AdminThumbnail';
+import PastorEditor from '../../../components/PastorEditor';
 import { apiFetch } from '../../../lib/api';
 import { uploadImage, uploadFile } from '../../../lib/imagekit';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
+
 const langs=['fr','en','de','zh','es','it','pt'];
-const pages=['home','about','communities','programs','events','gallery','videos','contact','footer','legal'];
-const fields=['title','subtitle','content','content2','content3','ctaLabel','ctaLabel2'];
+const pageNames={home:'Accueil',about:'À propos',communities:'Communautés',programs:'Programmes',
+  events:'Événements',gallery:'Galeries',videos:'Vidéos',contact:'Contact',footer:'Pied de page',legal:'Pages légales'};
 const sections={
- home:[['pastor','Message pastoral'],['cta','Invitation']],
- about:[['history','Histoire'],['vision','Vision'],['mission','Mission'],['pastor','Pasteur'],['goals','Objectifs'],['face-to-face','Face-à-face']],
- communities:[['intro','Introduction'],['cta','Invitation']],
- programs:[['cta','Invitation']],videos:[['subscribe','Abonnement']],
- contact:[['info','Informations'],['map','Carte']],footer:[['about','Présentation']]
+  home:[['hero','Bannière'],['pastor','Message pastoral'],['cta','Invitation']],
+  about:[['hero','Bannière'],['history','Histoire'],['vision','Vision'],['mission','Mission'],['pastor','Pasteur'],
+    ['goals','Objectifs'],['face-to-face','Face-à-face']],
+  communities:[['hero','Bannière'],['intro','Introduction'],['cta','Invitation']],
+  programs:[['hero','Bannière'],['cta','Invitation']],events:[['hero','Bannière']],
+  gallery:[['hero','Bannière'],['intro','Introduction']],videos:[['hero','Bannière'],['subscribe','Abonnement']],
+  contact:[['hero','Bannière'],['info','Informations'],['map','Carte']],footer:[['about','Présentation']],
+  legal:[['hero','Bannière'],['privacy','Confidentialité'],['terms','Conditions']]
 };
 const values=[['love','Amour'],['word','Parole'],['community','Communauté'],['service','Service'],['mission','Mission'],['excellence','Excellence']];
-export default function AdminPages(){
- const {refreshContent}=useTranslation();
- const [rows,setRows]=useState([]),[form,setForm]=useState(null),[lang,setLang]=useState('fr'),[filter,setFilter]=useState('all');
- const [pageIndex,setPageIndex]=useState(1),[totalPages,setTotalPages]=useState(1);
- const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[items,setItems]=useState([]),[attachments,setAttachments]=useState([]);
- async function load(){
-   const r=await apiFetch('/api/pages?limit=20&page='+pageIndex+(filter==='all'?'':'&pageSlug='+encodeURIComponent(filter)),{lang:'raw'});
-   setRows(r.data);setTotalPages(r.pagination.pages);
- }
- useAdminResourceUpdates('pages',()=>load().catch(e=>setMessage(e.message)));
- useEffect(()=>{load().catch(e=>setMessage(e.message));},[pageIndex,filter]);
- function edit(row){setForm(row?{...row}:{key:'',page:filter==='all'?'home':filter,section:'',isPublished:true});setItems(row?.items || []);setAttachments(row?.attachments || []);setMessage('');}
- async function openBlock(key,page,section,defaults={}){
-   try{edit(await apiFetch('/api/pages/'+encodeURIComponent(key),{lang:'raw'}));}
-   catch(e){if(e.status===404)edit({key,page,section,isPublished:true,...defaults});else setMessage(e.message);}
- }
- function hero(p){openBlock(p+'.hero',p,'hero');}
- function change(k,v){setForm(f=>({...f,[k]:v,...(/^cta(Label|Link)/.test(k)?{customActions:true}:{})}));}
- function tr(v,text){return {...(v && typeof v==='object'?v:{}),[lang]:text};}
- async function upload(file,attachment){if(!file)return;setBusy(true);try{const url=attachment?await uploadFile(file):await uploadImage(file);if(attachment)setAttachments(a=>[...a,{url,label:{fr:file.name}}]);else change('image',url);}catch(e){setMessage(e.message);}finally{setBusy(false);}}
- async function uploadItem(file,index){if(!file)return;setBusy(true);try{const image=await uploadImage(file);setItems(a=>a.map((v,n)=>n===index?{...v,image}:v));}catch(e){setMessage(e.message);}finally{setBusy(false);}}
- async function save(e){e.preventDefault();setBusy(true);try{
-   const {_id,__v,createdAt,updatedAt,...body}=form;
-   await apiFetch('/api/pages/'+encodeURIComponent(form.key),{method:'PUT',body:{...body,items,attachments}});
-   setForm(null);setMessage('Contenu enregistré.');refreshContent();await load();
- }catch(e){setMessage(e.message);}finally{setBusy(false);}}
- return <section className="p-4 max-w-4xl mx-auto space-y-4"><h1 className="text-2xl font-bold">Contenus des pages</h1>{message && <p role="status">{message}</p>}
- <><select className="border p-2" value={filter} onChange={e=>{setFilter(e.target.value);setPageIndex(1);}}><option value="all">Toutes les pages</option>{pages.map(p=><option key={p}>{p}</option>)}</select>
- <button className="bg-amber-500 px-3 py-2" onClick={()=>edit(null)}>Ajouter un bloc</button>
- {["privacy","terms"].map(k=><button key={k} className="border px-2" onClick={()=>openBlock('legal.'+k,'legal',k)}>Gérer {k}</button>)}
- {pages.filter(p=>filter==='all'||p===filter).map(p=><button key={p} className="block border p-2" onClick={()=>hero(p)}>Gérer la bannière {p}</button>)}
- <details className="border rounded p-3"><summary className="cursor-pointer font-semibold">Sections des pages</summary>
- {Object.entries(sections).filter(([p])=>filter==='all'||filter===p).map(([p,entries])=><div key={p} className="mt-3 space-y-2">
-   <h2 className="font-semibold">{p}</h2><div className="flex flex-wrap gap-2">{entries.map(([key,label])=><button key={key} className="border px-3 py-1"
-     onClick={()=>openBlock(p+'.'+key,p,key,key==='face-to-face'?{isPublished:false,title:{fr:'Face-à-face',en:'Face to face',de:'Im Gespräch',zh:'面对面',es:'Cara a cara',it:'A tu per tu',pt:'Cara a cara'}}:{})}>Gérer {label}</button>)}</div>
-   {p==='about' && <div className="flex flex-wrap gap-2">{values.map(([key,label])=><button key={key} className="border px-3 py-1"
-     onClick={()=>openBlock('about.values.'+key,'about','values')}>Valeur {label}</button>)}
-     <button className="border px-3 py-1" onClick={()=>openBlock('about.values.valeur-'+Date.now().toString(36),'about','values')}>Ajouter une valeur</button></div>}
- </div>)}
- </details>
- {rows.map(r=><button key={r.key} onClick={()=>edit(r)} className="block w-full text-left bg-white p-3 border rounded">{r.key} · {r.title?.fr || ''} {r.isPublished?'':'· masqué'}</button>)}
- <div className="flex gap-3"><button disabled={pageIndex===1} onClick={()=>setPageIndex(p=>p-1)}>Précédent</button>{pageIndex}/{totalPages}<button disabled={pageIndex>=totalPages} onClick={()=>setPageIndex(p=>p+1)}>Suivant</button></div></>
- {form && <Modal title="Contenu de page" onClose={()=>setForm(null)}><form onSubmit={save} className="space-y-3 bg-white p-4 rounded">
- {['key','page','section'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" required={k!=='section'} disabled={k==='key' && !!form._id} value={form[k] || ''} onChange={e=>change(k,e.target.value)}/></label>)}
- <label className="block">Ordre<input type="number" className="border p-2 w-full" value={form.order || 0} onChange={e=>change('order',Number(e.target.value))}/></label>
- <LanguageTabs codes={langs} value={lang} onChange={setLang}/>
- {fields.map(k=><label key={k} className="block">{k} ({lang})<textarea aria-label={`${k} (${lang})`} className="border p-2 w-full" value={form[k]?.[lang] || ''} onChange={e=>change(k,tr(form[k],e.target.value))}/></label>)}
- {['image','imageAlt','ctaLink','ctaLink2'].map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={form[k] || ''} onChange={e=>change(k,e.target.value)}/>{k==='image' && <><input type="file" accept="image/*" disabled={busy} onChange={e=>upload(e.target.files[0],false)}/>{form.image && <img src={form.image} alt="" className="h-24 object-contain"/>}</>}</label>)}
- <label className="block"><input type="checkbox" checked={!!form.customActions} onChange={e=>change('customActions',e.target.checked)}/> Utiliser uniquement les actions renseignées dans ce bloc</label>
- <h2 className="font-bold">Éléments de liste ({lang})</h2>
- {items.map((item,i)=><div key={i} className="border p-2">{['title','text'].map(k=><label key={k} className="block">{k}<textarea className="border w-full" value={item[k]?.[lang] || ''} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,[k]:tr(v[k],e.target.value)}:v))}/></label>)}
- <label className="block">Image de l’élément<input className="border w-full" value={item.image || ''} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,image:e.target.value}:v))}/>
- <input type="file" accept="image/*" disabled={busy} onChange={e=>uploadItem(e.target.files[0],i)}/></label>
- {item.image && <img src={item.image} alt="" className="h-20 object-contain"/>}
- <button type="button" disabled={busy} onClick={()=>setItems(a=>a.filter((_,n)=>n!==i))}>Retirer</button></div>)}
- <button type="button" onClick={()=>setItems(a=>[...a,{}])}>Ajouter un élément</button>
- <h2 className="font-bold">Fichiers</h2><input type="file" disabled={busy} onChange={e=>upload(e.target.files[0],true)}/>
- {attachments.map((a,i)=><div key={i} className="border p-2"><input className="border w-full" placeholder="Libellé" value={a.label?.[lang] || ''} onChange={e=>setAttachments(list=>list.map((v,n)=>n===i?{...v,label:tr(v.label,e.target.value)}:v))}/><input className="border w-full" type="url" value={a.url} onChange={e=>setAttachments(list=>list.map((v,n)=>n===i?{...v,url:e.target.value}:v))}/><button type="button" onClick={()=>setAttachments(list=>list.filter((_,n)=>n!==i))}>Retirer</button></div>)}
- <label><input type="checkbox" checked={form.isPublished!==false} onChange={e=>change('isPublished',e.target.checked)}/> Publié</label>
- <div className="flex gap-3"><button disabled={busy} className="bg-amber-500 px-4 py-2">Enregistrer</button><button type="button" onClick={()=>setForm(null)}>Annuler</button></div>
- </form></Modal>}</section>;
+const fields=[['title','Titre'],['subtitle','Sous-titre'],['content','Contenu'],['content2','Contenu complémentaire'],
+  ['content3','Troisième texte'],['ctaLabel','Libellé du premier bouton'],['ctaLabel2','Libellé du second bouton']];
+const localized=value=>typeof value==='string'?{fr:value}:value || {};
+const translate=(value,lang,text)=>({...localized(value),[lang]:text});
+const slug=value=>String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80);
+const excerpt=value=>localized(value).fr || '';
+
+async function readBlocks(){
+  const rows=[];
+  for(let page=1,pages=1;page<=pages;page++){
+    const result=await apiFetch('/api/pages?limit=100&page='+page,{lang:'raw'});
+    rows.push(...result.data);pages=result.pagination.pages;
+  }
+  return rows;
 }
 
+function cardsFor(page,rows){
+  const cards=(sections[page] || []).map(([section,label])=>({key:page+'.'+section,section,label}));
+  if(page==='about')for(const [key,label] of values)cards.push({key:'about.values.'+key,section:'values',label:'Valeur · '+label});
+  const known=new Set(cards.map(c=>c.key));
+  for(const row of rows.filter(r=>r.page===page))if(!known.has(row.key)){
+    const label=row.key.startsWith('about.values.')?'Valeur · '+(excerpt(row.title) || row.section):excerpt(row.title) || row.section || row.key;
+    cards.push({key:row.key,section:row.section,label});known.add(row.key);
+  }
+  const byKey=new Map(rows.filter(r=>r.page===page).map(r=>[r.key,r]));
+  return cards.map(card=>({...card,row:byKey.get(card.key)}));
+}
+
+export default function AdminPages(){
+ const {refreshContent,reloadSettings}=useTranslation();
+ const [rows,setRows]=useState([]),[settings,setSettings]=useState(null),[page,setPage]=useState('home');
+ const [form,setForm]=useState(null),[pastorOpen,setPastorOpen]=useState(false),[lang,setLang]=useState('fr');
+ const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const request=useRef(0),settingsRequest=useRef(0);
+ const load=useCallback(async()=>{
+   const id=++request.current;
+   try{const data=await readBlocks();if(id===request.current)setRows(data);}
+   catch(e){if(id===request.current)setError(e.message);}
+   finally{if(id===request.current)setLoading(false);}
+ },[]);
+ const loadSettings=useCallback(async()=>{
+   const id=++settingsRequest.current;
+   try{const data=await apiFetch('/api/settings',{lang:'raw'});if(id===settingsRequest.current)setSettings(data);}
+   catch(e){if(id===settingsRequest.current)setError(e.message);}
+ },[]);
+ useEffect(()=>{load();loadSettings();return()=>{request.current++;settingsRequest.current++;};},[load,loadSettings]);
+ useAdminResourceUpdates(['pages','settings'],()=>Promise.all([load(),loadSettings()]));
+ const pages=[...Object.keys(pageNames),...new Set(rows.map(r=>r.page).filter(p=>p && !Object.hasOwn(pageNames,p)))];
+ const titleOf=p=>pageNames[p] || p;
+ const cards=cardsFor(page,rows);
+ function selectPage(p){setPage(p);setMessage('');setError('');}
+ function tabKey(e,index){
+   const next=e.key==='ArrowRight'?(index+1)%pages.length:e.key==='ArrowLeft'?(index+pages.length-1)%pages.length:
+     e.key==='Home'?0:e.key==='End'?pages.length-1:null;
+   if(next===null)return;e.preventDefault();selectPage(pages[next]);document.getElementById('content-tab-'+next)?.focus();
+ }
+ function edit(card){
+   setLang('fr');setError('');setMessage('');
+   setForm(card.row?{...card.row,displayLabel:card.label}:{key:card.key,page,section:card.section,
+     isPublished:card.section!=='face-to-face',displayLabel:card.label,
+     ...(card.section==='face-to-face'?{title:{fr:'Face-à-face'}}:{})});
+ }
+ function add(kind='block'){
+   setLang('fr');setError('');setMessage('');
+   setForm({key:'',page,section:kind==='value'?'values':'',isPublished:true,displayLabel:kind==='value'?'Nouvelle valeur':'Nouveau bloc',newKind:kind});
+ }
+ function change(k,v){setForm(f=>({...f,[k]:v,...(/^cta(Label|Link)/.test(k)?{customActions:true}:{})}));}
+ async function upload(file,attachment=false,index=null){
+   if(!file)return;setBusy(true);setError('');
+   try{
+     const url=attachment?await uploadFile(file):await uploadImage(file);
+     if(attachment)setForm(f=>({...f,attachments:[...(f.attachments || []),{url,label:{fr:file.name}}]}));
+     else if(index!==null)setForm(f=>({...f,items:(f.items || []).map((v,n)=>n===index?{...v,image:url}:v)}));
+     else change('image',url);
+   }catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ async function save(e){
+   e.preventDefault();setBusy(true);setError('');
+   try{
+     const { _id,__v,createdAt,updatedAt,displayLabel,newKind,...body }=form;
+     if(!body.key){
+       const name=slug(excerpt(body.title));
+       if(!name)throw Error('Renseignez un titre français pour créer ce bloc.');
+       body.key=page+(newKind==='value'?'.values.':'.')+name;
+       if(rows.some(r=>r.key===body.key))throw Error('Un bloc porte déjà ce nom. Choisissez un autre titre.');
+       if(!body.section)body.section=name;
+     }
+     await apiFetch('/api/pages'+(_id?'/'+encodeURIComponent(body.key):''),{method:_id?'PUT':'POST',body,lang:'raw'});
+     setForm(null);setMessage('Contenu enregistré.');refreshContent();await load();
+   }catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ function savedPastor(result){
+   settingsRequest.current++;setSettings(result.settings);reloadSettings();
+   setMessage(result.mentions?.skipped?'Profil enregistré. Certaines mentions ont changé entre-temps. Vérifiez les textes pastoraux.':'Profil du pasteur enregistré.');
+   if(result.mentions?.updated)load();
+ }
+ return <section className="mx-auto max-w-6xl space-y-5 p-3 md:p-5">
+   <header><h1 className="text-2xl font-bold text-slate-900">Contenus des pages</h1>
+     <p className="mt-1 text-sm text-slate-600">Choisissez une page pour voir ses sections, puis ouvrez une fiche pour la modifier.</p></header>
+   {message && <p role="status" className="rounded bg-green-50 p-3 text-green-900">{message}</p>}
+   {error && !form && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
+   <div role="tablist" aria-label="Pages du site" className="flex gap-2 overflow-x-auto border-b pb-3">
+     {pages.map((p,i)=><button key={p} id={'content-tab-'+i} role="tab" aria-selected={page===p}
+       aria-controls={'content-panel-'+i} tabIndex={page===p?0:-1} onKeyDown={e=>tabKey(e,i)} onClick={()=>selectPage(p)}
+       className={'shrink-0 rounded-lg border px-3 py-2 text-sm font-medium '+(page===p?'border-amber-600 bg-amber-100 text-amber-950':'bg-white text-slate-700')}>
+       {titleOf(p)}</button>)}
+   </div>
+   <div role="tabpanel" id={'content-panel-'+pages.indexOf(page)} aria-labelledby={'content-tab-'+pages.indexOf(page)} className="space-y-4">
+     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-wide text-slate-500">Page sélectionnée</p>
+       <h2 className="text-xl font-bold">{titleOf(page)}</h2></div>
+       <div className="flex flex-wrap gap-2"><button className="rounded-lg bg-amber-500 px-4 py-2 font-medium" onClick={()=>add()}>Ajouter un bloc</button>
+         {page==='about' && <button className="rounded-lg border px-4 py-2" onClick={()=>add('value')}>Ajouter une valeur</button>}</div>
+     </div>
+     {['home','about'].includes(page) && <article className="flex flex-wrap items-center gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+       <AdminThumbnail src={settings?.pastor?.photo} className="h-16 w-16"/>
+       <div className="min-w-0 flex-1"><h3 className="font-semibold">Identité du pasteur</h3>
+         <p className="break-words text-sm text-slate-700">{settings?.pastor?.name || 'Nom non renseigné'}</p>
+         <p className="text-xs text-slate-600">Partagée par l’accueil et À propos</p></div>
+       <button disabled={!settings} onClick={()=>{setError('');setPastorOpen(true);}} className="rounded border bg-white px-3 py-2 disabled:opacity-50">Modifier l’identité du pasteur</button>
+     </article>}
+     {loading ? <p>Chargement des contenus…</p> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+       {cards.map(card=><article key={card.key} className="flex flex-col overflow-hidden rounded-xl border bg-white shadow-sm">
+         {card.row?.image && <AdminThumbnail src={card.row.image} className="h-32 w-full rounded-none"/>}
+         <div className="flex flex-1 flex-col gap-2 p-4"><div className="flex flex-wrap items-start justify-between gap-2">
+           <h3 className="font-semibold text-slate-900">{card.label}</h3>
+           <span className={'rounded-full px-2 py-1 text-xs '+(card.row?.isPublished?'bg-green-100 text-green-800':'bg-slate-100 text-slate-600')}>
+             {!card.row?'À renseigner':card.row.isPublished?'Publié':'Brouillon'}</span></div>
+           {excerpt(card.row?.title) && <p className="font-medium text-slate-800">{excerpt(card.row.title)}</p>}
+           {excerpt(card.row?.content) && <p className="line-clamp-3 whitespace-pre-wrap text-sm text-slate-600">{excerpt(card.row.content)}</p>}
+           <button aria-label={'Modifier '+card.label} className="mt-auto self-start rounded border px-3 py-2" onClick={()=>edit(card)}>
+             {card.row?'Modifier':'Renseigner'}</button>
+         </div></article>)}
+     </div>}
+   </div>
+   {form && <Modal title="Contenu de page" onClose={()=>{if(!busy){setForm(null);setError('');}}}>
+     <form onSubmit={save} className="space-y-4">
+       <p className="rounded bg-slate-100 p-2 text-sm font-medium">{titleOf(form.page)} · {form.displayLabel}</p>
+       <fieldset className="space-y-3 rounded border p-3"><legend className="px-2 font-semibold">Textes</legend>
+         <LanguageTabs codes={langs} value={lang} onChange={setLang}/>
+         {fields.map(([key,label])=><label key={key} className="block">{label} ({lang})
+           <textarea required={!form.key && key==='title' && lang==='fr'} className="mt-1 w-full rounded border p-2"
+             value={localized(form[key])[lang] || ''} onChange={e=>change(key,translate(form[key],lang,e.target.value))}/></label>)}
+       </fieldset>
+       <fieldset className="space-y-2 rounded border p-3"><legend className="px-2 font-semibold">Image</legend>
+         <label className="block">URL de l’image<input type="url" className="mt-1 w-full rounded border p-2" value={form.image || ''} onChange={e=>change('image',e.target.value)}/></label>
+         <label className="block">Téléverser une image<input type="file" accept="image/*" disabled={busy} className="block" onChange={e=>upload(e.target.files[0])}/></label>
+         <label className="block">Texte alternatif<input className="mt-1 w-full rounded border p-2" value={form.imageAlt || ''} onChange={e=>change('imageAlt',e.target.value)}/></label>
+         <AdminThumbnail src={form.image} className="h-24 w-40 object-contain"/>
+       </fieldset>
+       <details className="rounded border p-3"><summary className="cursor-pointer font-semibold">Liens des boutons</summary>
+         {[['ctaLink','Lien du premier bouton'],['ctaLink2','Lien du second bouton']].map(([key,label])=><label key={key} className="mt-2 block">{label}
+           <input className="w-full rounded border p-2" value={form[key] || ''} onChange={e=>change(key,e.target.value)}/></label>)}
+         <label className="mt-2 block"><input type="checkbox" checked={!!form.customActions} onChange={e=>change('customActions',e.target.checked)}/> Utiliser uniquement les actions renseignées</label>
+       </details>
+       <details className="rounded border p-3"><summary className="cursor-pointer font-semibold">Éléments de liste et fichiers</summary>
+         <div className="mt-3 space-y-3">
+           {(form.items || []).map((item,i)=><div key={i} className="space-y-2 rounded border p-2">
+             {[['title','Titre de l’élément'],['text','Texte de l’élément']].map(([key,label])=><label key={key} className="block">{label}
+               <textarea className="w-full border p-2" value={localized(item[key])[lang] || ''} onChange={e=>change('items',(form.items || []).map((v,n)=>n===i?{...v,[key]:translate(v[key],lang,e.target.value)}:v))}/></label>)}
+             <label className="block">Image de l’élément<input type="url" className="w-full border p-2" value={item.image || ''} onChange={e=>change('items',form.items.map((v,n)=>n===i?{...v,image:e.target.value}:v))}/></label>
+             <input type="file" accept="image/*" disabled={busy} onChange={e=>upload(e.target.files[0],false,i)}/>
+             <button type="button" onClick={()=>change('items',form.items.filter((_,n)=>n!==i))}>Retirer</button>
+           </div>)}
+           <button type="button" onClick={()=>change('items',[...(form.items || []),{}])}>Ajouter un élément</button>
+           <label className="block">Ajouter un fichier<input type="file" disabled={busy} onChange={e=>upload(e.target.files[0],true)}/></label>
+           {(form.attachments || []).map((a,i)=><div key={i} className="space-y-2 rounded border p-2">
+             <label className="block">Libellé du fichier<input className="w-full border p-2" value={localized(a.label)[lang] || ''}
+               onChange={e=>change('attachments',form.attachments.map((v,n)=>n===i?{...v,label:translate(v.label,lang,e.target.value)}:v))}/></label>
+             <label className="block">URL du fichier<input type="url" className="w-full border p-2" value={a.url || ''}
+               onChange={e=>change('attachments',form.attachments.map((v,n)=>n===i?{...v,url:e.target.value}:v))}/></label>
+             <button type="button" onClick={()=>change('attachments',form.attachments.filter((_,n)=>n!==i))}>Retirer</button>
+           </div>)}
+         </div>
+       </details>
+       <label className="block">Ordre<input type="number" className="mt-1 w-full rounded border p-2" value={form.order || 0} onChange={e=>change('order',Number(e.target.value))}/></label>
+       <label className="block"><input type="checkbox" checked={form.isPublished!==false} onChange={e=>change('isPublished',e.target.checked)}/> Publié</label>
+       {error && <p role="alert" className="text-red-700">{error}</p>}
+       <div className="flex gap-3"><button disabled={busy} className="rounded bg-amber-500 px-4 py-2">Enregistrer</button>
+         <button type="button" disabled={busy} onClick={()=>{setForm(null);setError('');}}>Annuler</button></div>
+     </form>
+   </Modal>}
+   {pastorOpen && settings && <PastorEditor settings={settings} onClose={()=>setPastorOpen(false)} onSaved={savedPastor}/>}
+ </section>;
+}
