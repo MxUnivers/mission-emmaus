@@ -26,9 +26,13 @@ const WARN = (n, d) => { warn++; line('[WARN] ' + n, d); };
 const FAIL = (n, d) => { fail++; line('[FAIL] ' + n, d); };
 const tr = (v) => (v && typeof v === 'object' ? (v.fr || v.en || '') : (v || ''));
 
-await mongoose.connect(MONGO);
+await mongoose.connect(MONGO,{autoCreate:false,autoIndex:false});
+if(process.env.EXPECTED_MONGO_DB && mongoose.connection.name!==process.env.EXPECTED_MONGO_DB){
+  await mongoose.disconnect();
+  throw new Error('Base inattendue.');
+}
 const now = new Date();
-console.log(`Audit du ${now.toISOString()} — base ${MONGO}\n`);
+console.log(`Audit du ${now.toISOString()} — base ${mongoose.connection.name}\n`);
 
 // ---------- 1. ÉVÉNEMENTS : ordre d'affichage ----------
 console.log('--- 1. ÉVÉNEMENTS (tri date croissante = plus proche d\'abord) ---');

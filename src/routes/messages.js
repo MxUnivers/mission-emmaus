@@ -1,5 +1,6 @@
 import { privateCache } from '../middleware/privateCache.js';
 import { dispatchPending, enqueue } from '../services/mail.js';
+import { announce } from '../services/live.js';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { ContactMessage } from '../models/ContactMessage.js';
@@ -32,6 +33,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { name, email, phone = '', subject = '', message, imageUrl = '' } = req.body;
     const doc = await ContactMessage.create({ name, email, phone, subject, message, imageUrl });
+    announce('contact',doc._id);
     await dispatchPending().catch(e=>console.error(e.message));
     res.status(201).json({ message: 'Message envoyé !', id: doc._id });
   })

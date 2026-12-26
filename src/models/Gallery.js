@@ -15,7 +15,7 @@ const galleryFolderSchema = new mongoose.Schema(
     isExclusive: { type: Boolean, default: false },
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
-    order: { type: Number, default: 0 },
+    order: { type: Number, default: 100, min: 0, max: 9999 },
     isPublished: { type: Boolean, default: true },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
@@ -42,7 +42,7 @@ const galleryImageSchema = new mongoose.Schema(
     tags: [{ type: String, trim: true }],
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
-    order: { type: Number, default: 0 },
+    order: { type: Number, default: 0, min: 0, max: 9999 },
   },
   { timestamps: true }
 );

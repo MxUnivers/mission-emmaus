@@ -2,6 +2,7 @@ import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { User } from '../models/User.js';
+import { announce } from '../services/live.js';
 import { auth, requireRole, signToken } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
@@ -35,7 +36,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
     const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
-    if (!user || !user.isActive) return res.status(401).json({ message: 'Identifiants invalides' });
+    if (!user || !user.isActive || user.invitationPending) return res.status(401).json({ message: 'Identifiants invalides' });
     const ok = await user.comparePassword(password);
     if (!ok) return res.status(401).json({ message: 'Identifiants invalides' });
     const token = signToken(user);
@@ -68,6 +69,7 @@ router.post(
     }
     const user = await User.findByIdAndUpdate(userId, { role }, { new: true });
     if (!user) return res.status(404).json({ message: 'Utilisateur introuvable' });
+    announce('account',user._id);
     res.json(user.toSafeJSON());
   })
 );

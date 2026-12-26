@@ -15,6 +15,7 @@ import { GalleryFolder, GalleryImage } from '../../src/models/Gallery.js';
 import { NewsletterSubscriber } from '../../src/models/NewsletterSubscriber.js';
 import { MailJob } from '../../src/models/MailJob.js';
 import { processMail, stopMailWorker } from '../../src/services/mail.js';
+import { auditContent } from '../../deploy/audit-production-content.mjs';
 
 const run=promisify(execFile);
 let mongo,server,smtp,base,admin,second,visitor,adminToken,visitorToken,requestNumber=0;
@@ -53,12 +54,13 @@ async function ok(route,options,status=200){
  assert.equal(result.status,status,route+': '+JSON.stringify(result.data));
  return result.data;
 }
-async function command(script,uri,args=[]){
+async function command(script,uri,args=[],extraEnv={}){
  const parsed=new URL(uri);
  assert.equal(parsed.hostname,'127.0.0.1');
  return run(process.execPath,[script,...args],{cwd:process.cwd(),timeout:120000,env:{
    ...process.env,NODE_ENV:'test',MONGO_URI:uri,REDIS_URL:'',SMTP_HOST:'',
-   SEED_ADMIN_EMAIL:'seed@example.test',SEED_ADMIN_PASSWORD:'isolated-seed-password-123'
+   EXPECTED_MONGO_DB:parsed.pathname.slice(1),
+   SEED_ADMIN_EMAIL:'seed@example.test',SEED_ADMIN_PASSWORD:'isolated-seed-password-123',...extraEnv
  }});
 }
 before(async()=>{
@@ -69,6 +71,30 @@ before(async()=>{
  });
  const seedUri=mongo.getUri('emmaus_seed_test'),uri=mongo.getUri('emmaus_workflow_test');
  assert.equal(new URL(uri).hostname,'127.0.0.1');
+ await assert.rejects(()=>command('src/seed/prepare-db.js',mongo.getUri('emmaus_guard_test'),[],{EXPECTED_MONGO_DB:'other'}));
+ for(const script of ['seed.js','seed-existing.js','seed-banners.js'])
+   await assert.rejects(()=>command('src/seed/'+script,mongo.getUri('emmaus_guard_test'),[],{EXPECTED_MONGO_DB:'other'}));
+ const partialUri=mongo.getUri('emmaus_partial_test');
+ const partial=await mongoose.createConnection(partialUri,{autoCreate:false,autoIndex:false}).asPromise();
+ try{
+   await partial.db.createCollection('contactmessages');
+   await assert.rejects(()=>command('src/seed/prepare-db.js',partialUri,['--existing-only'],{EXPECTED_MONGO_DB:''}));
+   await command('src/seed/prepare-db.js',partialUri,['--existing-only']);
+   assert.deepEqual((await partial.db.listCollections({},{nameOnly:true}).toArray()).map(c=>c.name),['contactmessages']);
+   assert.ok((await partial.db.collection('contactmessages').indexes()).some(i=>i.key.createdAt===-1));
+ }finally{await partial.close();}
+ const existingUri=mongo.getUri('emmaus_existing_seed_test');
+ const existing=await mongoose.createConnection(existingUri,{autoCreate:false,autoIndex:false}).asPromise();
+ try{
+   for(const name of ['programs','communities','galleryfolders','galleryimages'])await existing.db.createCollection(name);
+   await command('src/seed/seed-existing.js',existingUri);
+   await command('src/seed/seed-existing.js',existingUri);
+   for(const name of ['programs','communities','galleryfolders']){
+     const collection=existing.db.collection(name);
+     assert.ok(await collection.countDocuments({isPublished:false}),name+' doit rester masqué');
+     assert.equal(await collection.countDocuments({isPublished:{$ne:false}}),0);
+   }
+ }finally{await existing.close();}
  await command('src/seed/prepare-db.js',seedUri);
  await command('src/seed/seed-banners.js',seedUri);
  await command('src/seed/seed-banners.js',seedUri);
@@ -76,12 +102,47 @@ before(async()=>{
  await command('src/seed/seed.js',seedUri);
  const seedClient=await mongoose.createConnection(seedUri,{autoCreate:false,autoIndex:false}).asPromise();
  try{
+   for(const name of ['events','programs','communities','galleryfolders']){
+     const collection=seedClient.db.collection(name);
+     assert.ok(await collection.countDocuments({isPublished:false}),name+' doit contenir des exemples masqués');
+     assert.equal(await collection.countDocuments({isPublished:{$ne:false}}),0,name+' ne doit rien publier');
+   }
+   const testimonials=seedClient.db.collection('testimonials');
+   assert.ok(await testimonials.countDocuments({isActive:false}));
+   assert.equal(await testimonials.countDocuments({isActive:{$ne:false}}),0);
    const collectionNames=async()=> (await seedClient.db.listCollections({},{nameOnly:true}).toArray()).map(c=>c.name).sort();
    const beforeInventory=await collectionNames();
    const inventory=await command('src/seed/inventory-db.js',seedUri);
    assert.ok(inventory.stdout.includes('## emmaus_seed_test'));
    assert.ok(inventory.stdout.includes('- `pagecontents`'));
    assert.deepEqual(await collectionNames(),beforeInventory);
+   const pages=seedClient.collection('pagecontents');
+   const faceKey={key:'about.face-to-face'};
+   await pages.updateOne(faceKey,{$unset:{content:''}});
+   await command('src/seed/seed-sections.js',seedUri);
+   assert.ok((await pages.findOne(faceKey)).content.fr);
+   await pages.updateOne(faceKey,{$set:{'content.fr':'Brouillon personnalisé'}});
+   const editedDraft=await pages.findOne(faceKey);
+   await command('src/seed/seed-sections.js',seedUri);
+   assert.deepEqual(await pages.findOne(faceKey),editedDraft);
+   assert.equal((await pages.findOne({key:'communities.cta'})).ctaLink,'/contact');
+   assert.equal((await pages.findOne({key:'contact.map'})).title.en,'Our location');
+   await pages.deleteOne({key:'contact.map'});
+   await command('src/seed/seed-sections.js',seedUri);
+   assert.equal((await pages.findOne({key:'contact.map'})).title.fr,'Notre emplacement');
+   await pages.updateOne({key:'contact.map'},{$set:{'title.fr':'Lieu personnalisé'}});
+   await command('src/seed/seed-sections.js',seedUri);
+   assert.equal((await pages.findOne({key:'contact.map'})).title.fr,'Lieu personnalisé');
+   assert.equal((await pages.findOne(faceKey)).isPublished,false);
+   await pages.deleteOne(faceKey);
+   await command('src/seed/seed-sections.js',seedUri);
+   const draft=await pages.findOne(faceKey);
+   assert.equal(draft.isPublished,false);
+   assert.equal(draft.title.en,'Face to face');
+   await pages.updateOne(faceKey,{$set:{'content.fr':'Texte personnalisé',isPublished:true}});
+   const customizedSection=await pages.findOne(faceKey);
+   await command('src/seed/seed-sections.js',seedUri);
+   assert.deepEqual(await pages.findOne(faceKey),customizedSection);
    const translations=seedClient.collection('translations');
    await translations.updateOne({namespace:'nav',key:'home'},{$set:{'values.fr':'Accueil personnalisé'}});
    const customized=await translations.findOne({namespace:'nav',key:'home'});
@@ -141,17 +202,82 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.equal((await request('/api/users')).status,401);
    assert.equal((await request('/api/users',{token:visitorToken})).status,403);
    const note=await ok('/api/users/'+visitor._id+'/notes',{method:'POST',token:adminToken,body:{text:'Note de suivi'}});
-   assert.equal(note.notes.length,1);
+   assert.equal(note._id,visitor._id);assert.equal('notes' in note,false);
    await ok('/api/users/'+visitor._id+'/notes',{method:'POST',token:adminToken,body:{text:'Deuxième note'}});
    const notePage=await ok('/api/users/'+visitor._id+'/notes?page=2&limit=1',{token:adminToken});
    assert.equal(notePage.pagination.total,2);assert.equal(notePage.data[0].text,'Note de suivi');
    const users=await ok('/api/users?page=2&limit=1',{token:adminToken});
    assert.equal(users.data.length,1);assert.equal(users.pagination.total,3);
+   const detail=await ok('/api/users/'+visitor._id,{token:adminToken});
+   assert.equal('notes' in detail,false);assert.ok(users.data.every(u=>!('notes' in u)));
    const updated=await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{emailNotifications:false}});
    assert.equal(updated.emailNotifications,false);
    const img=await ok('/api/uploads/upload-auth',{method:'POST',token:adminToken,body:{}});
    assert.ok(img.signature && img.expire && img.publicKey==='test-public');
    assert.equal((await request('/api/auth/promote',{method:'POST',token:adminToken,body:{userId:admin._id,role:'visitor'}})).status,400);
+ });
+ await t.test('les changements administratifs sont diffusés aux rôles autorisés',async()=>{
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),15000);
+   async function open(token){
+     const response=await fetch(base+'/api/notifications/stream',{
+       headers:{Authorization:'Bearer '+token},signal:controller.signal});
+     assert.equal(response.status,200);
+     const reader=response.body.getReader();await reader.read();return reader;
+   }
+   async function throughEvent(reader,id){
+     const decoder=new TextDecoder();let buffer='';const events=[];
+     while(true){
+       const {done,value}=await reader.read();assert.equal(done,false);
+       buffer+=decoder.decode(value,{stream:true});
+       let end;
+       while((end=buffer.indexOf('\n\n'))>=0){
+         const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);
+         const line=frame.split('\n').find(s=>s.startsWith('data:'));
+         if(!line)continue;
+         const event=JSON.parse(line.slice(5));events.push(event);
+         if(event.type==='event' && event.id===id)return events;
+       }
+     }
+   }
+   try{
+     const [adminStream,visitorStream]=await Promise.all([open(adminToken),open(visitorToken)]);
+     await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{name:'Compte actualisé'}});
+     const event=await ok('/api/events',{method:'POST',token:adminToken,body:{title:{fr:'Diffusion de test'},date:'2032-01-01'}},201);
+     const [adminEvents,visitorEvents]=await Promise.all([throughEvent(adminStream,event._id),throughEvent(visitorStream,event._id)]);
+     assert.ok(adminEvents.some(e=>e.type==='state' && e.id==='users'));
+     assert.ok(adminEvents.every(e=>e.type!=='state' || typeof e.id==='string'));
+     assert.equal(visitorEvents.some(e=>e.type==='state'),false);
+   }finally{clearTimeout(timeout);controller.abort();}
+ });
+ await t.test('le flux public actualise uniquement les ressources publiques',async()=>{
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),15000);
+   try{
+     const response=await fetch(base+'/api/content/stream',{signal:controller.signal});
+     assert.equal(response.status,200);
+     const reader=response.body.getReader(),decoder=new TextDecoder();
+     let buffer='';
+     async function next(){
+       while(true){
+         const end=buffer.indexOf('\n\n');
+         if(end>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);
+           const line=frame.split('\n').find(s=>s.startsWith('data:'));
+           if(line)return JSON.parse(line.slice(5));
+           continue;
+         }
+         const {done,value}=await reader.read();assert.equal(done,false);
+         buffer+=decoder.decode(value,{stream:true});
+       }
+     }
+     assert.deepEqual(await next(),{resource:'*'});
+     await ok('/api/users/'+second._id,{method:'PATCH',token:adminToken,body:{name:'Compte actualisé'}});
+     await ok('/api/pages/live-test.hero',{method:'PUT',token:adminToken,
+       body:{page:'live-test',title:{fr:'Contenu public'},isPublished:true}});
+     assert.deepEqual(await next(),{resource:'pages'});
+     await ok('/api/settings',{method:'PUT',token:adminToken,body:{email:'private@example.test'}});
+     assert.deepEqual(await next(),{resource:'settings'});
+   }finally{clearTimeout(timeout);controller.abort();}
  });
  await t.test('paramètres publics et modifications partielles',async()=>{
    const initial=await ok('/api/settings?lang=fr');
@@ -167,6 +293,24 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.equal(publicSettings.pastor.title,'Senior pastor');
    const raw=await ok('/api/settings?lang=raw',{token:adminToken});
    assert.equal(raw.pastor.title.fr,'Titre');assert.equal(raw.email,'private@example.test');
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{addresses:['Adresse A','Adresse B'],
+     whatsappNumbers:['+225 01 23 45 67 89']}});
+   let contacts=await ok('/api/settings?lang=fr');
+   assert.deepEqual(contacts.addresses,['Adresse A','Adresse B']);assert.equal(contacts.address,'Adresse A');
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{address:'Adresse C'}});
+   contacts=await ok('/api/settings?lang=fr');assert.deepEqual(contacts.addresses,['Adresse C','Adresse B']);
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{addresses:[],whatsappNumbers:[]}});
+   contacts=await ok('/api/settings?lang=fr');
+   assert.deepEqual(contacts.addresses,[]);assert.equal(contacts.address,'');assert.equal(contacts.whatsapp,'');
+   assert.equal((await request('/api/settings',{method:'PUT',token:adminToken,body:{addresses:[{}]}})).status,400);
+ });
+ await t.test('un formulaire de paramètres périmé ne remplace pas les changements récents',async()=>{
+   const before=await ok('/api/settings?lang=raw',{token:adminToken});
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{copyright:'Version actuelle'}});
+   const stale=await request('/api/settings',{method:'PUT',token:adminToken,
+     body:{copyright:'Version périmée',expectedUpdatedAt:before.updatedAt}});
+   assert.equal(stale.status,409);
+   assert.equal((await ok('/api/settings')).copyright,'Version actuelle');
  });
  await t.test('traductions administrables et lecture localisée',async()=>{
    assert.equal((await request('/api/translations?flat=true&lang=raw')).status,401);
@@ -206,6 +350,9 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    await ok('/api/newsletter/'+sub._id+'/notes',{method:'POST',token:adminToken,body:{text:'Second suivi'}});
    const notes=await ok('/api/newsletter/'+sub._id+'/notes?page=2&limit=1',{token:adminToken});
    assert.equal(notes.pagination.total,2);assert.equal(notes.data[0].text,'Premier suivi');
+   const subscriberDetail=await ok('/api/newsletter/'+sub._id,{token:adminToken});
+   const subscribers=await ok('/api/newsletter?limit=10',{token:adminToken});
+   assert.equal('notes' in subscriberDetail,false);assert.ok(subscribers.data.every(s=>!('notes' in s)));
    assert.equal((await request('/api/newsletter/'+sub._id+'/notes')).status,401);
    assert.equal((await request('/api/newsletter/'+sub._id,{method:'PATCH',token:adminToken,body:{status:'active'}})).status,400);
  });
@@ -237,6 +384,33 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
    const detail=await ok('/api/gallery/folders/'+folder._id);
    assert.equal(detail.images.length,10);
+ });
+ await t.test('priorités des médias et ordre des photos',async()=>{
+   for(const resource of ['events','videos']){
+     const baseBody=resource==='events'?{date:'2032-01-01'}:{videoUrl:'https://example.invalid/video.mp4'};
+     const low=await ok('/api/'+resource,{method:'POST',token:adminToken,body:{...baseBody,title:{fr:'Priority test seconde'},order:80}},201);
+     const high=await ok('/api/'+resource,{method:'POST',token:adminToken,body:{...baseBody,title:{fr:'Priority test première'},order:5}},201);
+     const list=await ok('/api/'+resource+'?search=Priority&sort=order');
+     assert.deepEqual(list.data.map(item=>item._id),[high._id,low._id]);
+     assert.equal('notificationPending' in list.data[0],false);
+     assert.equal((await request('/api/'+resource+'/'+high._id,{method:'PUT',token:adminToken,body:{order:-1}})).status,400);
+   }
+   const folder=await ok('/api/gallery/folders',{method:'POST',token:adminToken,body:{name:{fr:'Ordre'},order:2}},201);
+   const photos=[];
+   for(let i=0;i<2;i++)photos.push(await ok('/api/gallery/images',{method:'POST',token:adminToken,
+     body:{folder:folder._id,imageUrl:'https://example.invalid/photo'+i+'.jpg',order:i}},201));
+   const path='/api/gallery/folders/'+folder._id+'/image-order';
+   const ids=photos.map(p=>p._id).reverse();
+   assert.equal((await request(path,{method:'PUT',body:{ids}})).status,401);
+   assert.equal((await request(path,{method:'PUT',token:adminToken,body:{ids:[ids[0],ids[0]]}})).status,400);
+   assert.equal((await request(path,{method:'PUT',token:adminToken,body:{ids:[ids[0]]}})).status,409);
+   await ok(path,{method:'PUT',token:adminToken,body:{ids}});
+   const detail=await ok('/api/gallery/folders/'+folder._id);
+   assert.deepEqual(detail.images.map(p=>p._id),ids);
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{homeMediaOrder:['events','gallery','videos']}});
+   assert.deepEqual((await ok('/api/settings')).homeMediaOrder,['events','gallery','videos']);
+   assert.equal((await request('/api/settings',{method:'PUT',token:adminToken,body:{homeMediaOrder:['events','events','videos']}})).status,400);
+   await ok('/api/settings',{method:'PUT',token:adminToken,body:{homeMediaOrder:['gallery','videos','events']}});
  });
  await t.test('écrits liés aux comptes, pagination et modération',async()=>{
    const video=(await ok('/api/videos?limit=1')).data[0];
@@ -290,6 +464,31 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    assert.equal(states.filter(j=>j.status==='sent').length,1);
    assert.equal(states.filter(j=>j.status==='cancelled').length,1);
  });
+ await t.test('contacts en direct et fil privé des responsables',async()=>{
+   const controller=new AbortController();
+   const open=async token=>{
+     const response=await fetch(base+'/api/notifications/stream',{headers:{Authorization:'Bearer '+token},signal:controller.signal});
+     assert.equal(response.status,200);const reader=response.body.getReader();await reader.read();return reader;
+   };
+   const adminStream=await open(adminToken),visitorStream=await open(visitorToken);
+   const timeout=()=>delay(5000,undefined,{ref:false}).then(()=>{throw Error('Notification absente');});
+   try{
+     const contact=await ok('/api/messages',{method:'POST',body:{name:'Visiteur',email:'live@example.test',
+       subject:'Demande de prière',message:'Message privé'}},201);
+     const adminFrame=await Promise.race([adminStream.read(),timeout()]);
+     assert.match(new TextDecoder().decode(adminFrame.value),new RegExp(contact.id));
+     const adminFeed=await ok('/api/notifications',{token:adminToken});
+     assert.ok(adminFeed.data.some(n=>n.type==='contact' && n.id===contact.id && n.url.includes(contact.id)));
+     const visitorFeed=await ok('/api/notifications',{token:visitorToken});
+     assert.ok(!visitorFeed.data.some(n=>n.type==='contact'));
+     const event=await ok('/api/events',{method:'POST',token:adminToken,body:{title:{fr:'Événement de contrôle'},date:'2030-05-01'}},201);
+     const visitorFrame=await Promise.race([visitorStream.read(),timeout()]);
+     const payload=new TextDecoder().decode(visitorFrame.value);
+     assert.match(payload,new RegExp(event._id));assert.ok(!payload.includes(contact.id));
+     await ok('/api/notifications/read',{method:'POST',token:adminToken});
+     assert.ok(!(await ok('/api/notifications',{token:adminToken})).data.some(n=>n.id===contact.id));
+   }finally{controller.abort();await adminStream.cancel().catch(()=>{});await visitorStream.cancel().catch(()=>{});}
+ });
  await t.test('mot de passe, révocation et relance des abonnés',async()=>{
    const changed=await ok('/api/account/password',{method:'POST',token:visitorToken,body:{currentPassword:'visitor-password-123',password:'new-visitor-password-123'}});
    assert.equal((await request('/api/auth/me',{token:visitorToken})).status,401);
@@ -299,4 +498,70 @@ test('parcours complets sur MongoDB et SMTP locaux',async t=>{
    await processMail();
    assert.ok(await MailJob.exists({kind:'newsletter',subject:'Nouvelles',status:'sent'}));
  });
+ await t.test('invitation d’un abonné confirmé et activation unique du compte',async()=>{
+   const subscriber=await NewsletterSubscriber.create({email:'invite@example.test',name:'Invité',language:'en',status:'pending'});
+   const route='/api/newsletter/'+subscriber._id+'/account';
+   assert.equal((await request(route,{method:'POST'})).status,401);
+   assert.equal((await request(route,{method:'POST',token:adminToken})).status,409);
+   await NewsletterSubscriber.updateOne({_id:subscriber._id},{$set:{status:'active',confirmedAt:new Date()}});
+   const results=await Promise.all([1,2].map(()=>request(route,{method:'POST',token:adminToken})));
+   assert.deepEqual(results.map(r=>r.status).sort(),[200,201]);
+   assert.equal(results.filter(r=>r.data.queued).length,1);
+   assert.equal(results[0].data.user,results[1].data.user);
+   const user=await User.findOne({email:'invite@example.test'}).lean();
+   assert.equal(user.invitationPending,true);assert.equal(user.role,'visitor');
+   assert.equal(String((await NewsletterSubscriber.findById(subscriber._id)).user),String(user._id));
+   const job=await MailJob.findOne({kind:'invitation',user:user._id}).lean();
+   assert.ok(job);const link=new URL(job.text.match(/https?:\/\/\S+/)[0]);
+   assert.equal(link.searchParams.get('locale'),'en');const token=link.searchParams.get('token');
+   assert.equal((await request('/api/auth/login',{method:'POST',body:{email:user.email,password:'anything-12345'}})).status,401);
+   assert.equal((await request('/api/account/reset',{method:'POST',body:{token,password:'new-password-12345'}})).status,400);
+   await processMail();assert.ok(await MailJob.exists({_id:job._id,status:'sent'}));
+   const activations=await Promise.all([1,2].map(()=>request('/api/account/activate',{method:'POST',body:{token,password:'new-password-12345'}})));
+   assert.deepEqual(activations.map(r=>r.status).sort(),[200,400]);
+   const login=await ok('/api/auth/login',{method:'POST',body:{email:user.email,password:'new-password-12345'}});
+   assert.equal(login.user.invitationPending,false);
+   const linked=await ok('/api/newsletter/'+subscriber._id,{token:adminToken});
+   assert.equal(linked.accountInvitationPending,false);
+   const existing=await ok(route,{method:'POST',token:adminToken});
+   assert.equal(existing.created,false);assert.equal(existing.queued,false);
+ });
+ await t.test('création administrative et association à la newsletter existante',async()=>{
+   const subscriber=await NewsletterSubscriber.create({email:'linked@example.test',status:'active'});
+   const user=await ok('/api/users',{method:'POST',token:adminToken,body:{email:subscriber.email,password:'linked-password-12345'}},201);
+   assert.equal(String((await NewsletterSubscriber.findById(subscriber._id)).user),user._id);
+ });
+ await t.test('seul un superadministrateur peut créer un autre superadministrateur',async()=>{
+   await User.create({email:'ordinary-admin@example.test',password:'ordinary-password-123',role:'admin'});
+   const login=await ok('/api/auth/login',{method:'POST',body:{email:'ordinary-admin@example.test',password:'ordinary-password-123'}});
+   const body={email:'super@example.test',password:'super-password-12345',role:'superadmin'};
+   assert.equal((await request('/api/users',{method:'POST',token:login.token,body})).status,400);
+   const created=await ok('/api/users',{method:'POST',token:adminToken,body},201);
+   assert.equal(created.role,'superadmin');assert.equal(created.password,undefined);
+ });
+});
+
+test('audit des contenus en lecture seule et sans données personnelles',async()=>{
+ const connection=await mongoose.createConnection(mongo.getUri('emmaus_audit_test'),{autoCreate:false,autoIndex:false}).asPromise();
+ try{
+   const db=connection.db,folder=new mongoose.Types.ObjectId(),orphan=new mongoose.Types.ObjectId();
+   await db.collection('galleryfolders').insertOne({_id:folder,isPublished:true,coverImage:'https://example.test/cover.jpg'});
+   await db.collection('galleryimages').insertMany([...Array.from({length:11},()=>({folder,imageUrl:'https://example.test/photo.jpg'})),{folder:orphan,imageUrl:''}]);
+   await db.collection('pagecontents').insertOne({key:'about.hero',title:{fr:'À propos',en:'About'},isPublished:true});
+   await db.collection('translations').insertOne({values:{fr:'À propos',de:'Über uns'}});
+   await db.collection('events').insertOne({isPublished:true,order:-1,image:''});
+   await db.collection('users').insertOne({email:'private@example.test',role:'superadmin',isActive:true,password:'private-value'});
+   const names=async()=>(await db.listCollections({},{nameOnly:true}).toArray()).map(c=>c.name).sort();
+   const before=await names(),report=await auditContent(db);
+   assert.deepEqual(await names(),before);
+   assert.equal(report.media.galleryImages.foldersOverLimit,1);
+   assert.equal(report.media.galleryImages.orphanPhotos,1);
+   assert.equal(report.media.galleryImages.missingUrl,1);
+   assert.equal(report.media.events.invalidOrder,1);
+   assert.equal(report.pages.missingTranslations.de,1);
+   assert.equal(report.pages.exactMatchesForMissingTranslations.de,1);
+   assert.equal(report.accounts.activeSuperadmins,1);
+   assert.ok(report.missingCollections.includes('mailjobs'));
+   assert.doesNotMatch(JSON.stringify(report),/private@example|private-value/);
+ }finally{await connection.close();}
 });

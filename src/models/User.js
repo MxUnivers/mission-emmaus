@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema(
     notes: [{text:{type:String,required:true,maxlength:2000},author:{type:mongoose.Schema.Types.ObjectId,ref:'User'},createdAt:{type:Date,default:Date.now}}],
     notificationReadAt: { type: Date, default: null },
     tokenVersion: { type: Number, default: 0 },
+    invitationPending: { type: Boolean, default: false },
+    invitationRequestedAt: { type: Date, default: null },
     emailNotifications: { type: Boolean, default: true },
     notificationsEnabled: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
@@ -34,6 +36,7 @@ userSchema.methods.toSafeJSON = function () {
   const o = this.toObject();
   delete o.password;
   delete o.notes;
+  delete o.invitationRequestedAt;
   return o;
 };
 

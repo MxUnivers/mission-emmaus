@@ -8,6 +8,7 @@ import { SOCIAL_FIELDS, normalizeSocialUrl, isValidUrl, isValidPhone } from '../
 const router = Router();
 
 const TRANS = ['tagline', 'footerText', 'slogan'];
+const CONTACT_LISTS=[['phones','phone'],['whatsappNumbers','whatsapp'],['addresses','address']];
 
 // GET /api/settings — PUBLIC (le site lit logo, couleurs, contact, réseaux sociaux, pasteur, vision...)
 router.get(
@@ -21,6 +22,14 @@ async function readSettings(req,res) {
     let doc = await SiteSettings.findOne().lean();
     // Une lecture publique ne crée pas de document et ne révèle jamais l’adresse interne.
     if (!doc) doc = new SiteSettings().toObject();
+    if(!Array.isArray(doc.homeMediaOrder) || doc.homeMediaOrder.length!==3 ||
+      !['gallery','videos','events'].every(key=>doc.homeMediaOrder.includes(key)))
+      doc.homeMediaOrder=['gallery','videos','events'];
+    // Les anciennes fiches peuvent encore contenir uniquement le champ simple.
+    for(const [list,legacy] of CONTACT_LISTS){
+      const values=Array.isArray(doc[list])?doc[list].filter(v=>typeof v==='string' && v.trim()):[];
+      doc[list]=values.length?values:(doc[legacy]?[doc[legacy]]:[]);
+    }
     // L'adresse e-mail est réservée au traitement interne et ne doit jamais être publiée.
     if (req.lang !== 'raw') delete doc.email;
     sendLocalized(res, doc, req);
@@ -34,6 +43,32 @@ router.put(
   requireRole('admin', 'editor'),
   asyncHandler(async (req, res) => {
     const body = normalizeBody(req.body, TRANS);
+    if('homeMediaOrder' in body && (!Array.isArray(body.homeMediaOrder) || body.homeMediaOrder.length!==3 ||
+      !['gallery','videos','events'].every(key=>body.homeMediaOrder.includes(key))))
+      return res.status(400).json({message:'Ordre des médias invalide.'});
+    let doc = await SiteSettings.findOne();
+    const expected=req.body.expectedUpdatedAt;
+    if(expected!==undefined){
+      if(typeof expected!=='string' || !Number.isFinite(Date.parse(expected)))
+        return res.status(400).json({message:'Version des paramètres invalide.'});
+      if(!doc?.updatedAt || doc.updatedAt.getTime()!==Date.parse(expected))
+        return res.status(409).json({message:'Les paramètres ont changé. Rechargez-les avant d’enregistrer.'});
+      doc.$where={updatedAt:doc.updatedAt};
+    }
+    if (!doc) doc = new SiteSettings();
+    for(const [list,legacy] of CONTACT_LISTS){
+      if(list in body){
+        if(!Array.isArray(body[list]) || body[list].some(v=>typeof v!=='string'))
+          return res.status(400).json({message:'Liste de coordonnées invalide.'});
+        body[list]=[...new Set(body[list].map(v=>v.trim()).filter(Boolean))];
+        body[legacy]=body[list][0] || '';
+      }else if(typeof body[legacy]==='string'){
+        const current=Array.isArray(doc[list])?doc[list].filter(v=>v?.trim()):[];
+        if(!current.length && doc[legacy])current.push(doc[legacy]);
+        body[list]=[...new Set([body[legacy].trim(),...current.slice(1)].filter(Boolean))];
+        body[legacy]=body[list][0] || '';
+      }
+    }
     if (body.social && typeof body.social === 'object') {
       for (const f of SOCIAL_FIELDS) {
         if (f in body.social) {
@@ -51,11 +86,9 @@ router.put(
     if (Array.isArray(body.phones) && body.phones.some((phone) => !isValidPhone(phone))) {
       return res.status(400).json({ message: 'Un numéro de téléphone est invalide' });
     }
-    let doc = await SiteSettings.findOne();
-    if (!doc) doc = new SiteSettings();
     const allowed = new Set(['siteName','tagline','logo','logoAlt','newsletterImage','colors','phone','phones',
       'email','addresses','whatsappNumbers','whatsapp','address','social','serviceTimes','footerText',
-      'copyright','slogan','pastor','vision','mission']);
+      'copyright','slogan','pastor','vision','mission','homeMediaOrder']);
     function setFields(value, prefix) {
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         for (const [key, child] of Object.entries(value)) {
@@ -68,7 +101,11 @@ router.put(
       }
     }
     for (const [key, value] of Object.entries(body)) if (allowed.has(key)) setFields(value, key);
-    await doc.save();
+    try{await doc.save();}catch(error){
+      if(error.name==='DocumentNotFoundError')
+        return res.status(409).json({message:'Les paramètres ont changé. Rechargez-les avant d’enregistrer.'});
+      throw error;
+    }
     sendLocalized(res, doc, req);
   })
 );

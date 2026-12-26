@@ -9,9 +9,10 @@ import { Testimonial } from '../models/Testimonial.js';
 // Champs traduisibles par ressource (string -> { fr } normalisé automatiquement)
 export const eventsRouter = makeCrud({
   model: Event,
+  normalizeOrder: true,
   notificationType: 'event',
   translatable: ['title', 'description', 'program', 'location'],
-  defaultSort: { date: 1 }, // le plus proche d'abord (priorité d'affichage)
+  defaultSort: { order: 1, date: 1, _id: 1 },
   searchFields: ['title.fr', 'description.fr', 'location.fr'],
   publishedField: 'isPublished',
   dateField: 'date', // ?upcoming=true / ?past=true
@@ -38,9 +39,10 @@ export const communitiesRouter = makeCrud({
 
 export const videosRouter = makeCrud({
   model: Video,
+  normalizeOrder: true,
   notificationType: 'video',
   translatable: ['title', 'description'],
-  defaultSort: { date: -1 }, // le plus récent d'abord (priorité d'affichage)
+  defaultSort: { order: 1, date: -1, _id: 1 },
   searchFields: ['title.fr', 'category'],
   publishedField: 'isPublished',
   dateField: 'date',

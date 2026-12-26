@@ -22,6 +22,7 @@ import { User } from '../models/User.js';
 import { SiteSettings } from '../models/SiteSettings.js';
 import { Translation } from '../models/Translation.js';
 import { PageContent } from '../models/PageContent.js';
+import { insertMissingPageSections } from './page-sections.js';
 import { Event } from '../models/Event.js';
 import { Program } from '../models/Program.js';
 import { Community } from '../models/Community.js';
@@ -72,7 +73,11 @@ function pageBlocks() {
 async function main() {
   const destroy = process.argv.includes('--destroy');
   if(destroy && (process.env.NODE_ENV==='production' || process.env.ALLOW_DESTRUCTIVE_SEED!=='YES')) throw new Error('Seed destructif interdit en production et soumis à ALLOW_DESTRUCTIVE_SEED=YES en développement.');
+  if(process.env.NODE_ENV==='production' && (!process.env.MONGO_URI || !process.env.EXPECTED_MONGO_DB))
+    throw new Error('MONGO_URI et EXPECTED_MONGO_DB sont requis en production.');
   await mongoose.connect(env.mongoUri,{autoCreate:false,autoIndex:false});
+  if(process.env.EXPECTED_MONGO_DB && mongoose.connection.name!==process.env.EXPECTED_MONGO_DB)
+    throw new Error('Base inattendue.');
   const missing=await checkCollections();
   if(missing.length) throw new Error('Collections manquantes : '+missing.join(', ')+'. Lancez npm run db:prepare après vérification du quota.');
   console.log('MongoDB connecté.');
@@ -145,9 +150,10 @@ async function main() {
 
     await PageContent.findOneAndUpdate({ key: b.key }, { $setOnInsert: { ...b, isPublished: true } }, { upsert: true, setDefaultsOnInsert: true });
   }
+  await insertMissingPageSections(PageContent,Translation);
   console.log('page_contents OK.');
 
-  // 5. Collections (mocks)
+  // 5. Exemples à vérifier dans l’administration avant publication.
   const mocks = await tryImport('mocks/data.js');
   const testiMod = await tryImport('mocks/testimonials.js');
   if (mocks && (await Event.countDocuments()) === 0 && mocks.mockEvents) {
@@ -155,19 +161,19 @@ async function main() {
     const day = 24 * 60 * 60 * 1000;
     const futureDates = [21, 35, 50].map((d) => new Date(Date.now() + d * day));
     for (const [i, e] of mocks.mockEvents.entries()) {
-      await Event.create({ title: asL(e.title), description: asL(e.description), program: asL(e.program), location: asL(e.location), image: e.image || '', date: futureDates[i % futureDates.length], startTime: e.startTime || e.start_time || '', endTime: e.endTime || e.end_time || '', isPublished: true });
+      await Event.create({ title: asL(e.title), description: asL(e.description), program: asL(e.program), location: asL(e.location), image: e.image || '', date: futureDates[i % futureDates.length], startTime: e.startTime || e.start_time || '', endTime: e.endTime || e.end_time || '', isPublished: false });
     }
     console.log('events seedés (dates futures).');
   }
   if (mocks && (await Program.countDocuments()) === 0 && mocks.mockPrograms) {
     for (const [i, p] of mocks.mockPrograms.entries()) {
-      await Program.create({ title: asL(p.title), description: asL(p.description), location: asL(p.location), day: asL(p.day), startTime: p.startTime || '', endTime: p.endTime || '', category: p.category || '', order: i, isPublished: true });
+      await Program.create({ title: asL(p.title), description: asL(p.description), location: asL(p.location), day: asL(p.day), startTime: p.startTime || '', endTime: p.endTime || '', category: p.category || '', order: i, isPublished: false });
     }
     console.log('programs seedés.');
   }
   if (mocks && (await Community.countDocuments()) === 0 && mocks.mockCommunities) {
     for (const [i, c] of mocks.mockCommunities.entries()) {
-      await Community.create({ name: asL(c.name), description: asL(c.description), leader: c.leader || '', day: asL(c.day), time: c.time || '', image: c.image || '', order: i, isPublished: true });
+      await Community.create({ name: asL(c.name), description: asL(c.description), leader: c.leader || '', day: asL(c.day), time: c.time || '', image: c.image || '', order: i, isPublished: false });
     }
     console.log('communities seedées.');
   }
@@ -177,7 +183,7 @@ async function main() {
 
   if (mocks && (await GalleryFolder.countDocuments()) === 0 && mocks.mockGalleryFolders) {
     for (const [i, f] of mocks.mockGalleryFolders.entries()) {
-      const folder = await GalleryFolder.create({ name: asL(f.name), description: asL(f.description), coverImage: f.coverImage || f.cover_image || '', order: i, isPublished: true });
+      const folder = await GalleryFolder.create({ name: asL(f.name), description: asL(f.description), coverImage: f.coverImage || f.cover_image || '', imageCount:1, order: i, isPublished: false });
       await GalleryImage.create({ folder: folder._id, imageUrl: f.coverImage || f.cover_image || '', caption: asL(f.name), order: 0 });
     }
     console.log('galerie seedée.');
@@ -185,12 +191,12 @@ async function main() {
   const testimonials = testiMod?.mockTestimonials;
   if (testimonials && (await Testimonial.countDocuments()) === 0) {
     for (const [i, t] of testimonials.entries()) {
-      await Testimonial.create({ name: t.name, role: asL(t.role), content: asL(t.content), avatar: t.avatar || '', isActive: t.is_active !== false, sortOrder: t.sort_order || i + 1 });
+      await Testimonial.create({ name: t.name, role: asL(t.role), content: asL(t.content), avatar: t.avatar || '', isActive: false, sortOrder: t.sort_order || i + 1 });
     }
     console.log('témoignages seedés.');
   }
 
-  console.log('Seed terminé.');
+  console.log('Seed terminé. Les exemples restent masqués jusqu’à leur validation.');
   await mongoose.disconnect();
 }
 

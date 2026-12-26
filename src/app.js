@@ -1,13 +1,16 @@
 import notificationsRoutes from './routes/notifications.js';
+import contentStreamRoutes from './routes/contentStream.js';
 import newsletterRoutes from './routes/newsletter.js';
 import accountRoutes from './routes/account.js';
 import { invalidateCache, cached, redisReady } from './services/redis.js';
+import { publishStateUpdate } from './services/stateUpdates.js';
 import uploadsRoutes from './routes/uploads.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
+import { restrictCorsOrigins } from './config/cors.js';
 import { smtpConfigured } from './config/smtp.js';
 import { resolveLang } from './middleware/resolveLang.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
@@ -53,7 +56,8 @@ export function createApp() {
   if(env.trustProxyHops)app.set('trust proxy',env.trustProxyHops);
 
   app.use(helmet());
-  app.use(cors({ origin: env.frontendUrl?.split(',').map(s=>s.trim()) || '*', credentials: true }));
+  app.use(restrictCorsOrigins(env.corsOrigins));
+  app.use(cors({ origin: env.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '200kb' }));
   app.use(morgan('dev'));
   app.use(publicRateLimit);
@@ -62,7 +66,10 @@ export function createApp() {
     const json=res.json.bind(res);
     if(['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       res.json=(body)=>{
-        if(res.statusCode<400) return invalidateCache().then(()=>json(body));
+        if(res.statusCode<400) return invalidateCache().then(()=>{
+          publishStateUpdate(req.originalUrl.split('?')[0]);
+          return json(body);
+        });
         return json(body);
       };
       return next();
@@ -93,6 +100,7 @@ export function createApp() {
   app.use('/api/auth', authRateLimit, authRoutes);
   app.use('/api/account', accountRoutes);
   app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/content', contentStreamRoutes);
   app.use('/api/newsletter', newsletterRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/members', membersRoutes);

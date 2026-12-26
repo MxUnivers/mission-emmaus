@@ -14,7 +14,7 @@ import { newsletterMessages } from './newsletterMessages.js';
 import { smtpConfigured, smtpOptions } from '../config/smtp.js';
 
 export function actionToken(id,purpose,version) {
-  return jwt.sign({sub:String(id),purpose,version},env.jwtSecret,{expiresIn:purpose==='unsubscribe'?'365d':'1h',issuer:'emmaus'});
+  return jwt.sign({sub:String(id),purpose,version},env.jwtSecret,{expiresIn:purpose==='unsubscribe'?'365d':purpose==='activate-account'?'7d':'1h',issuer:'emmaus'});
 }
 export function verifyAction(token,purpose) {
   const payload=jwt.verify(token,env.jwtSecret,{issuer:'emmaus'});
@@ -85,6 +85,9 @@ export async function processMail() {
           }
         }
         if(job.kind==='member' && !await User.exists({_id:job.user,isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}})) {
+          job.status='cancelled';await job.save();continue;
+        }
+        if(job.kind==='invitation' && !await User.exists({_id:job.user,isActive:true,invitationPending:true,tokenVersion:job.tokenVersion})) {
           job.status='cancelled';await job.save();continue;
         }
         if(job.kind==='contact' && !await User.exists({email:job.to,role:{$in:['superadmin','admin','support','editor']},isActive:true,emailNotifications:{$ne:false},notificationsEnabled:{$ne:false}})) {

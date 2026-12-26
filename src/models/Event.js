@@ -21,6 +21,7 @@ const eventSchema = new mongoose.Schema(
     publishedAt: { type: Date, default: null },
     notificationPending: {type:Boolean,default:false,select:false},
     notifiedAt: {type:Date,default:null,select:false},
+    order: { type: Number, default: 100, min: 0, max: 9999 },
     isPublished: { type: Boolean, default: true },
   },
   { timestamps: true }

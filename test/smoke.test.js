@@ -5,10 +5,11 @@ import { User } from '../src/models/User.js';
 import { Event } from '../src/models/Event.js';
 import { Video } from '../src/models/Video.js';
 import { actionToken, verifyAction } from '../src/services/mail.js';
-import { newsletterMessages } from '../src/services/newsletterMessages.js';
+import { newsletterMessages, invitationMessages } from '../src/services/newsletterMessages.js';
 import { SUPPORTED_LANGS } from '../src/models/helpers/i18n.js';
 import { smtpConfigured, smtpOptions } from '../src/config/smtp.js';
 import { parseTrustProxyHops } from '../src/config/env.js';
+import { parseCorsOrigins } from '../src/config/cors.js';
 let server,base;
 before(async()=>{
   server=createApp().listen(0,'127.0.0.1');
@@ -23,6 +24,25 @@ async function request(path,method='GET',body){
 test('health and languages',async()=>{
   assert.equal((await request('/api/health')).body.ok,true);
   assert.equal((await request('/api/langs')).body.langs.length,7);
+});
+
+test('CORS accepte plusieurs origines exactes et refuse les autres',async()=>{
+  assert.deepEqual(parseCorsOrigins(' https://mission-emmaus.org/, https://www.mission-emmaus.org,https://mission-emmaus.org '),
+    ['https://mission-emmaus.org','https://www.mission-emmaus.org']);
+  for(const value of ['*','null','https://*.example.org','https://example.org/path','https://user:secret@example.org'])
+    assert.throws(()=>parseCorsOrigins(value));
+  for(const origin of ['https://mission-emmaus.org','https://www.mission-emmaus.org']){
+    const r=await fetch(base+'/api/health',{method:'OPTIONS',headers:{Origin:origin,
+      'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type,authorization'}});
+    assert.equal(r.status,204);
+    assert.equal(r.headers.get('access-control-allow-origin'),origin);
+    assert.equal(r.headers.get('access-control-allow-credentials'),'true');
+    assert.match(r.headers.get('vary'),/Origin/i);
+  }
+  const denied=await fetch(base+'/api/health',{headers:{Origin:'https://untrusted.example'}});
+  assert.equal(denied.status,403);
+  assert.equal(denied.headers.get('access-control-allow-origin'),null);
+  assert.equal((await fetch(base+'/api/health')).status,200);
 });
 test('administrative mutations require authentication',async()=>{
   for(const path of ['/api/events','/api/videos','/api/gallery/folders','/api/uploads/upload-auth','/api/users']){
@@ -46,6 +66,8 @@ test('newsletter messages cover every supported language',()=>{
   for(const lang of SUPPORTED_LANGS){
     const labels=newsletterMessages(lang);
     for(const key of ['subject','confirm','unsubscribe'])assert.ok(labels[key],lang+':'+key);
+    const invitation=invitationMessages(lang);
+    assert.ok(invitation.subject && invitation.body);
   }
 });
 test('SMTP accepte le nom historique du mot de passe et privilégie SMTP_PASSWORD',()=>{
@@ -62,6 +84,7 @@ test('le nombre de mandataires de confiance est explicite et limité',()=>{
 });
 test('invalid action tokens are rejected',async()=>{
   assert.equal((await request('/api/account/reset','POST',{token:'bad',password:'longpassword'})).status,400);
+  assert.equal((await request('/api/account/activate','POST',{token:'bad',password:'longpassword'})).status,400);
   assert.equal((await request('/api/newsletter/confirm','POST',{token:'bad'})).status,400);
 });
 test('action tokens are purpose-bound',()=>{

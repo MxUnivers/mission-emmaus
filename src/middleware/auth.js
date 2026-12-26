@@ -15,7 +15,7 @@ export async function auth(req, res, next) {
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
     if (!token) return res.status(401).json({ message: 'Non authentifié' });
     const decoded = jwt.verify(token, env.jwtSecret);
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select('-notes');
     if (!user || !user.isActive || (decoded.version || 0) !== (user.tokenVersion || 0)) return res.status(401).json({ message: 'Compte inactif' });
     req.user = user;
     next();

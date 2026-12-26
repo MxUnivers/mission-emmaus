@@ -10,6 +10,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
 import { actionToken, verifyAction, actionUrl, enqueue } from '../services/mail.js';
 import { newsletterMessages } from '../services/newsletterMessages.js';
+import { inviteSubscriber } from '../services/accountInvitations.js';
 const router=Router();
 const manage=requireRole('superadmin','admin','support');
 function validate(req,res,next){const errors=validationResult(req); if(!errors.isEmpty()) return res.status(400).json({message:'Informations invalides ou consentement requis.'});next();}
@@ -50,13 +51,22 @@ router.post('/unsubscribe',asyncHandler(async(req,res)=>{
 router.get('/',auth,manage,privateCache,asyncHandler(async(req,res)=>{
   const {page,limit,skip}=getPagination(req);const filter={};
   if(['active','pending','unsubscribed'].includes(req.query.status)) filter.status=req.query.status;
-  const [data,total]=await Promise.all([Subscriber.find(filter).sort({createdAt:-1}).skip(skip).limit(limit).lean(),Subscriber.countDocuments(filter)]);
+  const [data,total]=await Promise.all([Subscriber.find(filter).select('-notes').sort({createdAt:-1}).skip(skip).limit(limit).lean(),Subscriber.countDocuments(filter)]);
   res.json({data,pagination:{page,limit,total,pages:Math.ceil(total/limit)||1}});
 }));
 router.get('/:id',auth,manage,privateCache,asyncHandler(async(req,res)=>{
-  const subscriber=await Subscriber.findById(req.params.id).lean();
+  const subscriber=await Subscriber.findById(req.params.id).select('-notes').lean();
   if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
-  res.json(subscriber);
+  const account=subscriber.user?await User.findById(subscriber.user).select('invitationPending isActive').lean():null;
+  res.json({...subscriber,accountInvitationPending:!!account?.invitationPending,accountActive:account?.isActive ?? null});
+}));
+router.post('/:id/account',auth,requireRole('admin'),asyncHandler(async(req,res)=>{
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Identifiant invalide.'});
+  const subscriber=await Subscriber.findById(req.params.id);
+  if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
+  if(subscriber.status!=='active')return res.status(409).json({message:'Un abonnement confirmé est requis.'});
+  const result=await inviteSubscriber(subscriber);
+  res.status(result.created?201:200).json(result);
 }));
 router.patch('/:id',auth,manage,asyncHandler(async(req,res)=>{
   const patch={};
@@ -74,7 +84,7 @@ router.patch('/:id',auth,manage,asyncHandler(async(req,res)=>{
     if(req.body.status!=='unsubscribed')return res.status(400).json({message:'Une nouvelle confirmation est requise.'});
     patch.status='unsubscribed';
   }
-  const subscriber=await Subscriber.findByIdAndUpdate(req.params.id,patch,{returnDocument:'after',runValidators:true}).lean();
+  const subscriber=await Subscriber.findByIdAndUpdate(req.params.id,patch,{returnDocument:'after',runValidators:true}).select('-notes').lean();
   if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
   res.json(subscriber);
 }));
@@ -82,7 +92,7 @@ router.post('/:id/notes',auth,manage,asyncHandler(async(req,res)=>{
   const text=typeof req.body.text==='string'?req.body.text.trim():'';
   if(!text || text.length>2000)return res.status(400).json({message:'Note invalide.'});
   const subscriber=await Subscriber.findByIdAndUpdate(req.params.id,{$push:{notes:{text,author:req.user._id}}},
-    {returnDocument:'after'}).lean();
+    {returnDocument:'after'}).select('_id').lean();
   if(!subscriber)return res.status(404).json({message:'Abonné introuvable.'});
   res.json({ok:true});
 }));
@@ -101,7 +111,7 @@ router.post('/broadcast',auth,manage,asyncHandler(async(req,res)=>{
   const {subject,text,subscriberIds}=req.body;
   if(typeof subject!=='string'||!subject.trim()||subject.length>200||typeof text!=='string'||!text.trim()||text.length>20000) return res.status(400).json({message:'Objet et message valides requis.'});
   const filter={status:'active'};if(Array.isArray(subscriberIds)&&subscriberIds.length) filter._id={$in:subscriberIds};
-  const subscribers=await Subscriber.find(filter);const batch=new Date().toISOString();
+  const subscribers=await Subscriber.find(filter).select('email language');const batch=new Date().toISOString();
   for(const s of subscribers) await enqueue({key:'broadcast:'+batch+':'+s._id,to:s.email,subject,text:text+'\n'+newsletterMessages(s.language).unsubscribe+' : '+actionUrl('/newsletter',actionToken(s._id,'unsubscribe'),s.language),kind:'newsletter',subscriber:s._id});
   res.status(202).json({queued:subscribers.length});
 }));

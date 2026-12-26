@@ -21,6 +21,7 @@ export function makeCrud({
   dateField = null, // ex 'date' : active ?upcoming=true / ?past=true (priorité d'affichage)
   softDeleteField = null,
   notificationType = null,
+  normalizeOrder = false,
 }) {
   const r = Router();
 
@@ -64,10 +65,23 @@ export function makeCrud({
           if (!f) continue;
           sort[f.startsWith('-') ? f.slice(1) : f] = f.startsWith('-') ? -1 : 1;
         }
+        for (const [field,direction] of Object.entries(defaultSort)) {
+          if (!(field in sort)) sort[field]=direction;
+        }
       }
-      let q = model.find(filter).sort(sort).skip(skip).limit(limit);
-      if (populate) q = q.populate(populate);
-      const [items, total] = await Promise.all([q.lean(), model.countDocuments(filter)]);
+      let itemsQuery;
+      if(normalizeOrder && 'order' in sort && !populate) {
+        const hidden=Object.fromEntries(Object.entries(model.schema.paths)
+          .filter(([,path])=>path.options?.select===false).map(([key])=>[key,0]));
+        const pipeline=[{$match:filter},{$addFields:{order:{$ifNull:['$order',100]}}},{$sort:sort},{$skip:skip},{$limit:limit}];
+        if(Object.keys(hidden).length)pipeline.push({$project:hidden});
+        itemsQuery=model.aggregate(pipeline);
+      } else {
+        let q = model.find(filter).sort(sort).skip(skip).limit(limit);
+        if (populate) q = q.populate(populate);
+        itemsQuery=q.lean();
+      }
+      const [items, total] = await Promise.all([itemsQuery, model.countDocuments(filter)]);
       paginated(res, { items, total, page, limit }, req);
     })
   );

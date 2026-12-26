@@ -3,7 +3,12 @@ node_modules
 .env
 .env.*
 deploy
+frontend-integration
+test
+**/.env
+**/.env.*
 backups
 logs
 *.log
 *.tgz
+MONGODB-INVENTORY.md

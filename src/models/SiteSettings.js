@@ -12,6 +12,11 @@ const siteSettingsSchema = new mongoose.Schema(
     tagline: optionalLocalizedString(),
     logo: { type: String, default: '' },
     newsletterImage: { type: String, default: '' },
+    homeMediaOrder: {
+      type: [String], default: () => ['gallery','videos','events'],
+      validate: value => Array.isArray(value) && value.length===3 &&
+        ['gallery','videos','events'].every(key=>value.includes(key))
+    },
     logoAlt: { type: String, default: 'Logo Emmaüs' },
     colors: {
       primary: { type: String, default: '#D4A853' },

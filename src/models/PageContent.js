@@ -35,6 +35,7 @@ const pageContentSchema = new mongoose.Schema(
     ctaLink: { type: String, default: '' },
     ctaLabel2: optionalLocalizedString(),
     ctaLink2: { type: String, default: '' },
+    customActions: { type: Boolean, default: false },
     // Listes génériques (goalsList, valeurs...) : [{ title: {fr..}, text: {fr..}, icon }]
     items: [
       {

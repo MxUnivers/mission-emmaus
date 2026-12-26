@@ -1,0 +1,43 @@
+# Surcharge exclusivement locale pour les tests. Aucune variable de production.
+services:
+  api:
+    env_file: !reset []
+    environment:
+      MONGO_URI: mongodb://mongo:27017/emmaus_docker_verify
+      JWT_SECRET: docker-verification-only-jwt-secret-0000000000
+      IMAGEKIT_PUBLIC_KEY: test-public
+      IMAGEKIT_PRIVATE_KEY: test-private
+      IMAGEKIT_URL_ENDPOINT: https://example.test
+      SMTP_HOST: smtp
+      SMTP_PORT: 2525
+      SMTP_SECURE: 'false'
+      SMTP_USER: ''
+      SMTP_PASSWORD: ''
+      SMTP_PASS: ''
+      MAIL_FROM: test@example.test
+      EXPECTED_MONGO_DB: emmaus_docker_verify
+    depends_on:
+      mongo:
+        condition: service_healthy
+      smtp:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:8-noble
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  smtp:
+    image: node:22-bookworm-slim
+    command: ["node", "/smtp-server.cjs"]
+    volumes:
+      - ./test/docker/smtp-server.cjs:/smtp-server.cjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2526').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

@@ -6,8 +6,10 @@ import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
 
 // Ajoute uniquement les bannières absentes dans une collection déjà préparée.
 try {
+  if(!process.env.MONGO_URI || !process.env.EXPECTED_MONGO_DB)throw new Error('MONGO_URI et EXPECTED_MONGO_DB sont requis.');
   const {translations}=await import('../../../mission-emmaus-web/src/config/translations.js');
   await mongoose.connect(env.mongoUri,{autoCreate:false,autoIndex:false});
+  if(mongoose.connection.name!==process.env.EXPECTED_MONGO_DB)throw new Error('Base inattendue.');
   const collections=await mongoose.connection.db.listCollections({name:PageContent.collection.name},{nameOnly:true}).toArray();
   if(!collections.length) throw new Error('La collection pagecontents doit déjà exister.');
   const localized=path=>Object.fromEntries(SUPPORTED_LANGS.map(lang=>[

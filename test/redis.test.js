@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createClient } from 'redis';
 import { cached, closeRedis, connectRedis, invalidateCache, redisReady } from '../src/services/redis.js';
 import { announce, liveEvents } from '../src/services/live.js';
+import { publishStateUpdate } from '../src/services/stateUpdates.js';
 
 // Petit serveur RESP de test. Il vérifie l’adaptateur réseau sans dépendre d’un Redis installé.
 function fixture(){
@@ -65,14 +66,17 @@ test('cache, invalidation, publication et reconnexion via RESP local',{timeout:2
     assert.equal((await cached('test',load)).body,1);
     await invalidateCache();assert.equal((await cached('test',load)).body,2);
     observer=createClient({url:process.env.REDIS_URL});observer.on('error',()=>{});await observer.connect();
-    let outbound;await observer.subscribe('emmaus:publications',raw=>{outbound=JSON.parse(raw);});
+    let outbound;const messages=[];await observer.subscribe('emmaus:publications',raw=>{outbound=JSON.parse(raw);messages.push(outbound.data);});
     announce('event','example');await waitFor(()=>outbound?.data.id==='example');
+    publishStateUpdate('/api/pages/about.hero');
+    await waitFor(()=>messages.some(message=>message.type==='content' && message.id==='pages'));
+    assert.ok(messages.some(message=>message.type==='state' && message.id==='pages'));
     peer=createClient({url:process.env.REDIS_URL});peer.on('error',()=>{});await peer.connect();
     let inbound;const receive=data=>{if(data.id==='remote')inbound=data;};
     liveEvents.on('publication',receive);
     try{
-      await peer.publish('emmaus:publications',JSON.stringify({instance:'other',data:{type:'video',id:'remote'}}));
-      await waitFor(()=>inbound?.type==='video');
+      await peer.publish('emmaus:publications',JSON.stringify({instance:'other',data:{type:'content',id:'remote'}}));
+      await waitFor(()=>inbound?.type==='content');
     }finally{liveEvents.off('publication',receive);}
     await observer.quit();observer=undefined;await peer.quit();peer=undefined;
     const previousSubscriptions=stats.subscriptions;

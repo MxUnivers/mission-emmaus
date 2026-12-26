@@ -3,6 +3,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { announce } from '../services/live.js';
 import { User } from '../models/User.js';
+import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { auth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getPagination } from '../utils/http.js';
@@ -12,9 +13,12 @@ router.use(auth, requireRole('superadmin', 'admin'), privateCache);
 
 router.post('/', asyncHandler(async (req,res)=>{
   const {email,password,name,role='visitor'}=req.body;
-  if(typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<8||Buffer.byteLength(password)>72||!['visitor','editor','support','admin'].includes(role)) return res.status(400).json({message:'Compte invalide.'});
+  const roles=['visitor','editor','support','admin',...(req.user.role==='superadmin'?['superadmin']:[])];
+  if(typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<8||Buffer.byteLength(password)>72||!roles.includes(role)) return res.status(400).json({message:'Compte invalide.'});
   if(await User.exists({email:email.toLowerCase()})) return res.status(409).json({message:'Adresse déjà utilisée.'});
-  const u=await User.create({email,password,name,role});res.status(201).json(u.toSafeJSON());
+  const u=await User.create({email,password,name,role});
+  await NewsletterSubscriber.updateOne({email:u.email},{$set:{user:u._id}}).catch(()=>console.error('Association newsletter indisponible.'));
+  res.status(201).json(u.toSafeJSON());
 }));
 router.patch('/:id/password',asyncHandler(async(req,res)=>{
   const password=req.body.password;
@@ -22,16 +26,16 @@ router.patch('/:id/password',asyncHandler(async(req,res)=>{
   const u=await User.findById(req.params.id);
   if(!u) return res.status(404).json({message:'Compte introuvable.'});
   if(u.role==='superadmin' && req.user.role!=='superadmin') return res.status(403).json({message:'Accès refusé.'});
-  u.password=password;u.tokenVersion=(u.tokenVersion || 0)+1;await u.save();
+  u.password=password;u.invitationPending=false;u.invitationRequestedAt=null;u.tokenVersion=(u.tokenVersion || 0)+1;await u.save();
   announce('account',u._id);
   res.json({message:'Mot de passe modifié.'});
 }));
 router.post('/:id/notes',asyncHandler(async(req,res)=>{
   const text=String(req.body.text || '').trim();
   if(!text || text.length>2000) return res.status(400).json({message:'Note invalide.'});
-  const u=await User.findByIdAndUpdate(req.params.id,{$push:{notes:{text,author:req.user._id}}},{new:true});
+  const u=await User.findByIdAndUpdate(req.params.id,{$push:{notes:{text,author:req.user._id}}},{returnDocument:'after'}).select('-notes');
   if(!u) return res.status(404).json({message:'Compte introuvable.'});
-  res.json({...u.toSafeJSON(),notes:u.notes});
+  res.json(u.toSafeJSON());
 }));
 
 router.get('/:id/notes',asyncHandler(async(req,res)=>{
@@ -63,7 +67,7 @@ router.get(
       ];
     }
     const [items, total] = await Promise.all([
-      User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      User.find(filter).select('-notes').sort({ createdAt: -1 }).skip(skip).limit(limit),
       User.countDocuments(filter),
     ]);
     res.json({
@@ -76,9 +80,9 @@ router.get(
 router.get(
   '/:id',
   asyncHandler(async (req, res) => {
-    const u = await User.findById(req.params.id);
+    const u = await User.findById(req.params.id).select('-notes');
     if (!u) return res.status(404).json({ message: 'Introuvable' });
-    res.json({...u.toSafeJSON(),notes:u.notes});
+    res.json(u.toSafeJSON());
   })
 );
 
@@ -109,10 +113,10 @@ router.patch(
       if (typeof req.body[field] === 'string') patch[field] = req.body[field];
     }
     if (typeof emailNotifications === 'boolean') patch.emailNotifications = emailNotifications;
-    const u = await User.findByIdAndUpdate(req.params.id, patch, { new: true, runValidators:true });
+    const u = await User.findByIdAndUpdate(req.params.id, patch, { new: true, runValidators:true }).select('-notes');
     if (!u) return res.status(404).json({ message: 'Introuvable' });
-    if(isActive===false || typeof notificationsEnabled==='boolean')announce('account',u._id);
-    res.json({...u.toSafeJSON(),notes:u.notes});
+    if(isActive===false || typeof notificationsEnabled==='boolean' || (role && role!==target.role))announce('account',u._id);
+    res.json(u.toSafeJSON());
   })
 );
 

@@ -1,0 +1,52 @@
+[
+  {
+    "key": "culte-rwanda",
+    "file": "Worshiping God in Rwanda.jpg",
+    "author": "Nibeza",
+    "program": "Culte dominical",
+    "caption": "Louange et musique",
+    "source": "https://commons.wikimedia.org/wiki/File:Worshiping_God_in_Rwanda.jpg",
+    "license": "CC0 1.0",
+    "imagekitUrl": "https://ik.imagekit.io/kf8lcnswf/mission-emmaus/illustrations/illustration-culte-rwanda_dPWd3YIpC.jpg"
+  },
+  {
+    "key": "etude",
+    "file": "Bible Study (Unsplash).jpg",
+    "author": "Ben White",
+    "program": "Étude biblique",
+    "caption": "Étude de la Bible",
+    "source": "https://commons.wikimedia.org/wiki/File:Bible_Study_(Unsplash).jpg",
+    "license": "CC0 1.0",
+    "imagekitUrl": "https://ik.imagekit.io/kf8lcnswf/mission-emmaus/illustrations/illustration-etude_hLlw8G563.jpg"
+  },
+  {
+    "key": "priere",
+    "file": "Reading Scripture (Unsplash).jpg",
+    "author": "Aaron Burden",
+    "program": "Prière intercession",
+    "caption": "Lecture et méditation",
+    "source": "https://commons.wikimedia.org/wiki/File:Reading_Scripture_(Unsplash).jpg",
+    "license": "CC0 1.0",
+    "imagekitUrl": "https://ik.imagekit.io/kf8lcnswf/mission-emmaus/illustrations/illustration-priere_vX06EfJh1.jpg"
+  },
+  {
+    "key": "chorale-seattle",
+    "file": "The Total Experience Gospel Choir sings, \"We Can Make It Together\" (11876588155).jpg",
+    "author": "Seattle City Council",
+    "program": "Réunion chorale",
+    "caption": "Chorale gospel",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Total_Experience_Gospel_Choir_sings%2C_%22We_Can_Make_It_Together%22_(11876588155).jpg",
+    "license": "CC0 1.0",
+    "imagekitUrl": "https://ik.imagekit.io/kf8lcnswf/mission-emmaus/illustrations/illustration-chorale-seattle_79O1ZPsBv.jpg"
+  },
+  {
+    "key": "partage",
+    "file": "Friends talking over tea (Unsplash).jpg",
+    "author": "Matthew Henry",
+    "program": "Évangélisation",
+    "caption": "Rencontre et partage",
+    "source": "https://commons.wikimedia.org/wiki/File:Friends_talking_over_tea_(Unsplash).jpg",
+    "license": "CC0 1.0",
+    "imagekitUrl": "https://ik.imagekit.io/kf8lcnswf/mission-emmaus/illustrations/illustration-partage_DYS3iNRO6.jpg"
+  }
+]
