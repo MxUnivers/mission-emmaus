@@ -4,6 +4,10 @@ import { auth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { sendLocalized, normalizeBody } from '../utils/http.js';
 import { SOCIAL_FIELDS, normalizeSocialUrl, isValidUrl, isValidPhone } from '../utils/media.js';
+import { PageContent } from '../models/PageContent.js';
+import { SUPPORTED_LANGS } from '../models/helpers/i18n.js';
+import { pastorNameReplacer, replaceLocalizedName, pastorPageChanges } from '../services/pastorProfile.js';
+import { announce } from '../services/live.js';
 
 const router = Router();
 
@@ -34,6 +38,48 @@ async function readSettings(req,res) {
     if (req.lang !== 'raw') delete doc.email;
     sendLocalized(res, doc, req);
 }
+
+// Le nom est partagé par l’accueil et la page À propos. Les mentions peuvent être mises à jour à la demande.
+router.patch('/pastor',auth,requireRole('admin','editor'),asyncHandler(async(req,res)=>{
+  const {name,title,message,photo,expectedUpdatedAt,replaceMentions}=req.body;
+  const invalidTranslation=(value,max)=>value!==undefined && (!value || typeof value!=='object' || Array.isArray(value) ||
+    Object.entries(value).some(([lang,text])=>!SUPPORTED_LANGS.includes(lang) || typeof text!=='string' || text.length>max));
+  if(typeof name!=='string' || !name.trim() || name.trim().length>160 ||
+    invalidTranslation(title,200) || invalidTranslation(message,5000) ||
+    (photo!==undefined && (typeof photo!=='string' || (photo && !/^https?:\/\//i.test(photo)))) ||
+    (replaceMentions!==undefined && typeof replaceMentions!=='boolean'))
+    return res.status(400).json({message:'Informations du pasteur invalides.'});
+  let doc=await SiteSettings.findOne();
+  if(doc?.updatedAt && (typeof expectedUpdatedAt!=='string' || Date.parse(expectedUpdatedAt)!==doc.updatedAt.getTime()))
+    return res.status(409).json({message:'Les paramètres ont changé. Rechargez le profil avant d’enregistrer.'});
+  if(doc?.updatedAt)doc.$where={updatedAt:doc.updatedAt};
+  if(!doc)doc=new SiteSettings();
+  const replace=pastorNameReplacer(doc.pastor?.name,name);
+  const pages=replaceMentions?await PageContent.find({key:{$in:['home.pastor','about.pastor']}}).lean():[];
+  doc.pastor.name=name.trim();
+  if(title!==undefined)doc.pastor.title={...doc.pastor.title?.toObject?.(),...title};
+  if(message!==undefined)doc.pastor.message={...doc.pastor.message?.toObject?.(),...message};
+  if(photo!==undefined)doc.pastor.photo=photo;
+  if(replaceMentions){
+    doc.pastor.title=replaceLocalizedName(doc.pastor.title?.toObject?.() || doc.pastor.title,replace);
+    doc.pastor.message=replaceLocalizedName(doc.pastor.message?.toObject?.() || doc.pastor.message,replace);
+  }
+  try{await doc.save();}catch(error){
+    if(error.name==='DocumentNotFoundError')return res.status(409).json({message:'Les paramètres ont changé. Rechargez le profil avant d’enregistrer.'});
+    throw error;
+  }
+  const mentions={updated:0,skipped:0};
+  for(const page of pages){
+    const changes=pastorPageChanges(page,replace);
+    if(!Object.keys(changes).length)continue;
+    try{
+      const result=await PageContent.updateOne({_id:page._id,updatedAt:page.updatedAt || {$exists:false}},{$set:changes},{runValidators:true});
+      if(result.matchedCount)mentions.updated++;else mentions.skipped++;
+    }catch{mentions.skipped++;}
+  }
+  if(mentions.updated){announce('state','pages');announce('content','pages');}
+  sendLocalized(res,{settings:doc.toObject(),mentions},req);
+}));
 
 // PUT /api/settings — admin/éditeur (singleton : crée si absent)
 // Les liens sociaux sont normalisés (https:// auto) et validés ; vide = masqué côté public.
