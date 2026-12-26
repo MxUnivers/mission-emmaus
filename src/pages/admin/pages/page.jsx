@@ -7,6 +7,7 @@ import { apiFetch } from '../../../lib/api';
 import { uploadImage, uploadFile } from '../../../lib/imagekit';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
+import { useConfirm } from '../../../components/ConfirmationProvider';
 
 const langs=['fr','en','de','zh','es','it','pt'];
 const pageNames={home:'Accueil',about:'À propos',communities:'Communautés',programs:'Programmes',
@@ -40,7 +41,7 @@ async function readBlocks(){
 }
 
 function cardsFor(page,rows){
-  const cards=(sections[page] || []).map(([section,label])=>({key:page+'.'+section,section,label}));
+  const cards=(Object.hasOwn(sections,page)?sections[page]:[]).map(([section,label])=>({key:page+'.'+section,section,label}));
   if(page==='about')for(const [key,label] of values)cards.push({key:'about.values.'+key,section:'values',label:'Valeur · '+label});
   const known=new Set(cards.map(c=>c.key));
   for(const row of rows.filter(r=>r.page===page))if(!known.has(row.key)){
@@ -53,9 +54,10 @@ function cardsFor(page,rows){
 
 export default function AdminPages(){
  const {refreshContent,reloadSettings}=useTranslation();
+ const confirm=useConfirm();
  const [rows,setRows]=useState([]),[settings,setSettings]=useState(null),[page,setPage]=useState('home');
  const [form,setForm]=useState(null),[pastorOpen,setPastorOpen]=useState(false),[lang,setLang]=useState('fr');
- const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[conflict,setConflict]=useState(false);
  const request=useRef(0),settingsRequest=useRef(0);
  const load=useCallback(async()=>{
    const id=++request.current;
@@ -71,7 +73,7 @@ export default function AdminPages(){
  useEffect(()=>{load();loadSettings();return()=>{request.current++;settingsRequest.current++;};},[load,loadSettings]);
  useAdminResourceUpdates(['pages','settings'],()=>Promise.all([load(),loadSettings()]));
  const pages=[...Object.keys(pageNames),...new Set(rows.map(r=>r.page).filter(p=>p && !Object.hasOwn(pageNames,p)))];
- const titleOf=p=>pageNames[p] || p;
+ const titleOf=p=>Object.hasOwn(pageNames,p)?pageNames[p]:p;
  const cards=cardsFor(page,rows);
  function selectPage(p){setPage(p);setMessage('');setError('');}
  function tabKey(e,index){
@@ -80,13 +82,13 @@ export default function AdminPages(){
    if(next===null)return;e.preventDefault();selectPage(pages[next]);document.getElementById('content-tab-'+next)?.focus();
  }
  function edit(card){
-   setLang('fr');setError('');setMessage('');
+   setLang('fr');setError('');setMessage('');setConflict(false);
    setForm(card.row?{...card.row,displayLabel:card.label}:{key:card.key,page,section:card.section,
      isPublished:card.section!=='face-to-face',displayLabel:card.label,
      ...(card.section==='face-to-face'?{title:{fr:'Face-à-face'}}:{})});
  }
  function add(kind='block'){
-   setLang('fr');setError('');setMessage('');
+   setLang('fr');setError('');setMessage('');setConflict(false);
    setForm({key:'',page,section:kind==='value'?'values':'',isPublished:true,displayLabel:kind==='value'?'Nouvelle valeur':'Nouveau bloc',newKind:kind});
  }
  function change(k,v){setForm(f=>({...f,[k]:v,...(/^cta(Label|Link)/.test(k)?{customActions:true}:{})}));}
@@ -110,8 +112,16 @@ export default function AdminPages(){
        if(rows.some(r=>r.key===body.key))throw Error('Un bloc porte déjà ce nom. Choisissez un autre titre.');
        if(!body.section)body.section=name;
      }
-     await apiFetch('/api/pages'+(_id?'/'+encodeURIComponent(body.key):''),{method:_id?'PUT':'POST',body,lang:'raw'});
+     await apiFetch('/api/pages'+(_id?'/'+encodeURIComponent(body.key):''),{method:_id?'PUT':'POST',
+       body:{...body,...(_id && updatedAt?{expectedUpdatedAt:updatedAt}:{})},lang:'raw'});
      setForm(null);setMessage('Contenu enregistré.');refreshContent();await load();
+   }catch(e){setError(e.message);setConflict(e.status===409);}finally{setBusy(false);}
+ }
+ async function reloadBlock(){
+   if(!await confirm({message:'Abandonner les modifications de ce bloc et recharger sa version actuelle ?'}))return;
+   setBusy(true);
+   try{const row=await apiFetch('/api/pages/'+encodeURIComponent(form.key),{lang:'raw'});
+     setForm({...row,displayLabel:form.displayLabel});setError('');setConflict(false);
    }catch(e){setError(e.message);}finally{setBusy(false);}
  }
  function savedPastor(result){
@@ -200,6 +210,7 @@ export default function AdminPages(){
        <label className="block">Ordre<input type="number" className="mt-1 w-full rounded border p-2" value={form.order || 0} onChange={e=>change('order',Number(e.target.value))}/></label>
        <label className="block"><input type="checkbox" checked={form.isPublished!==false} onChange={e=>change('isPublished',e.target.checked)}/> Publié</label>
        {error && <p role="alert" className="text-red-700">{error}</p>}
+       {conflict && <button type="button" disabled={busy} onClick={reloadBlock} className="rounded border px-3 py-2">Recharger ce bloc</button>}
        <div className="flex gap-3"><button disabled={busy} className="rounded bg-amber-500 px-4 py-2">Enregistrer</button>
          <button type="button" disabled={busy} onClick={()=>{setForm(null);setError('');}}>Annuler</button></div>
      </form>

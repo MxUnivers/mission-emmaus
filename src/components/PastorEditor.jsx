@@ -24,7 +24,7 @@ export default function PastorEditor({settings,onClose,onSaved}){
    try{
      const result=await apiFetch('/api/settings/pastor',{method:'PATCH',lang:'raw',body:{...profile,
        replaceMentions:mentions,...(base?.updatedAt?{expectedUpdatedAt:base.updatedAt}:{})}});
-     onSaved(result);onClose();
+     onSaved({...result,previousUpdatedAt:base?.updatedAt});onClose();
    }catch(e){setError(e.message);setConflict(e.status===409);}finally{setBusy(false);}
  }
  async function reload(){

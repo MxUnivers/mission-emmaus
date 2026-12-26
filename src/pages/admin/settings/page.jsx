@@ -44,9 +44,10 @@ export default function AdminSettings(){
  }
  function pastorSaved(result){
    if(dirty.current){
-     savedAt.current=result.settings.updatedAt || null;
-     setForm(f=>({...f,pastor:result.settings.pastor,updatedAt:result.settings.updatedAt}));
-     setRemoteChanged(false);
+     const changedElsewhere=(result.previousUpdatedAt || null)!==(savedAt.current || null);
+     if(!changedElsewhere)savedAt.current=result.settings.updatedAt || null;
+     setForm(f=>({...f,pastor:result.settings.pastor,...(!changedElsewhere?{updatedAt:result.settings.updatedAt}:{})}));
+     setRemoteChanged(changedElsewhere);
    }else accept(result.settings);
    reloadSettings();
    setMessage(result.mentions?.skipped?'Profil enregistré. Vérifiez les textes pastoraux modifiés ailleurs.':'Profil du pasteur enregistré.');
