@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-function target(value){
+export function actionTarget(value){
   if(typeof value!=='string' || /[\\\u0000-\u001f]/.test(value))return null;
   if(/^\/(?!\/)/.test(value))return {internal:true,url:value};
   try{
@@ -15,7 +15,7 @@ export default function PageActions({block,fallback=[],dark=false}){
   const actions=[
     [block?.ctaLabel || defaults[0]?.label,block?.ctaLink || defaults[0]?.url],
     [block?.ctaLabel2 || defaults[1]?.label,block?.ctaLink2 || defaults[1]?.url]
-  ].flatMap(([label,url])=>{const link=target(url);return label && link?[{label,...link}]:[];});
+  ].flatMap(([label,url])=>{const link=actionTarget(url);return label && link?[{label,...link}]:[];});
   if(!actions.length)return null;
   return <div className="mt-5 flex flex-wrap gap-3 justify-center">
     {actions.map(({label,url,internal},i)=>{

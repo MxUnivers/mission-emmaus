@@ -1,4 +1,5 @@
 import ReactPlayer from '../../../components/VideoPlayer';
+import HeroBackground from '../../../components/HeroBackground';
 import EventGalleries from '../../../components/EventGalleries';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
@@ -70,11 +71,7 @@ function EventDetail() {
     <div>
       {/* Hero Image */}
       <section className="relative h-[300px] md:h-[450px] overflow-hidden">
-        <img
-          src={event.image || 'https://via.placeholder.com/800x400?text=Event'}
-          alt={event.title}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={event.image} alt={event.title}/>
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/30 to-transparent"></div>
         <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10">
           <div className="w-full px-4 md:px-6 lg:px-8">

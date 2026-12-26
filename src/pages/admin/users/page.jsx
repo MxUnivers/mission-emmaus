@@ -5,6 +5,7 @@ import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../hooks/useAuth';
 import WritingsList from '../../../components/WritingsList';
 import { useAdminResourceUpdates } from '../../../hooks/useAdminResourceUpdates';
+import { roleProfiles } from '../../../lib/accountNavigation';
 export default function AdminUsers({members=false}){
  const confirmAction=useConfirm();
  const {user}=useAuth();const [rows,setRows]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[selected,setSelected]=useState(null),[creating,setCreating]=useState(false),[message,setMessage]=useState('');
@@ -17,7 +18,7 @@ export default function AdminUsers({members=false}){
    apiFetch('/api/users/'+id+'/notes?page='+notesPage+'&limit=10').then(r=>{if(live){setNotes(r.data);setNotesPages(r.pagination.pages);}}).catch(e=>live&&setMessage(e.message));
    return()=>{live=false;};
  },[selected?._id,notesPage]);
- async function load(){const r=await apiFetch('/api/users?page='+page+'&limit=20'+(members?'&role=visitor':''));setRows(r.data);setPages(r.pagination.pages);}
+ async function load(){const r=await apiFetch('/api/users?page='+page+'&limit=20'+(members?'&role=visitor':'&staff=true'));setRows(r.data);setPages(r.pagination.pages);}
  useAdminResourceUpdates('users',()=>load().catch(e=>setMessage(e.message)));
  useEffect(()=>{load().catch(e=>setMessage(e.message));},[page,members]);
  async function update(id,body){try{const r=await apiFetch('/api/users/'+id,{method:'PATCH',body});setSelected(r);await load();setMessage('Compte mis à jour.');}catch(e){setMessage(e.message);}}
@@ -27,16 +28,18 @@ export default function AdminUsers({members=false}){
  async function changeRole(role){if(role===selected.role)return;if(await confirmAction('Modifier les droits de ce compte ?'))update(selected._id,{role});}
  async function addNote(){try{const r=await apiFetch('/api/users/'+selected._id+'/notes',{method:'POST',body:{text:note}});setSelected(r);setNote('');setNotesPage(1);await loadNotes(r._id,1);}catch(e){setMessage(e.message);}}
  return <section className="space-y-4"><h1 className="text-2xl font-bold">{members?'Comptes membres':'Comptes utilisateurs et administrateurs'}</h1>{message && <p role="status">{message}</p>}
- <button className="bg-amber-500 px-4 py-2" onClick={()=>setCreating(!creating)}>Créer un compte</button>
+ <button className="bg-amber-500 px-4 py-2" onClick={()=>{setForm({name:'',email:'',password:'',role:members?'visitor':'editor'});setCreating(true);}}>Créer un compte</button>
  {creating && <Modal title="Créer un compte" onClose={()=>setCreating(false)}><form onSubmit={create} className="bg-white p-4 space-y-2">{['name','email','password'].map(k=><label key={k} className="block">{k}<input required type={k==='password'?'password':k==='email'?'email':'text'} className="border p-2 w-full" value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}
- <label>Rôle<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{['visitor','editor','support','admin',...(user.role==='superadmin'?['superadmin']:[])].map(r=><option key={r}>{r}</option>)}</select></label><button className="block bg-amber-500 px-4 py-2">Créer</button></form></Modal>}
- {rows.map(r=><button key={r._id} onClick={()=>{setNotes([]);setNotesPage(1);setNote('');setProfile(Object.fromEntries(profileFields.map(k=>[k,r[k] || ''])));setSelected(r);}} className="block w-full text-left bg-white border p-3">{r.email} · {r.role} · {r.isActive?'actif':'bloqué'}</button>)}
+ <label>Rôle<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{(members?['visitor']:['editor','support','admin',...(user.role==='superadmin'?['superadmin']:[])]).map(r=><option key={r} value={r}>{roleProfiles[r].label}</option>)}</select></label>
+ <p className="text-sm text-slate-600">{roleProfiles[form.role]?.description}</p><button className="block bg-amber-500 px-4 py-2">Créer</button></form></Modal>}
+ {rows.map(r=><button key={r._id} onClick={()=>{setNotes([]);setNotesPage(1);setNote('');setProfile(Object.fromEntries(profileFields.map(k=>[k,r[k] || ''])));setSelected(r);}} className="block w-full text-left bg-white border p-3">{r.email} · {roleProfiles[r.role]?.label || r.role} · {r.isActive?'actif':'bloqué'}</button>)}
  <div className="flex gap-3"><button disabled={page<=1} onClick={()=>setPage(page-1)}>Précédent</button>{page}/{pages}<button disabled={page>=pages} onClick={()=>setPage(page+1)}>Suivant</button></div>
- {selected && <Modal title="Détails du compte" onClose={()=>setSelected(null)}><article className="bg-white border p-4 space-y-3"><button onClick={()=>setSelected(null)}>Fermer</button><h2 className="font-bold">{selected.email}</h2><p>{selected.name} · {selected.role}</p>
+ {selected && <Modal title="Détails du compte" onClose={()=>setSelected(null)}><article className="bg-white border p-4 space-y-3"><button onClick={()=>setSelected(null)}>Fermer</button><h2 className="font-bold">{selected.email}</h2><p>{selected.name} · {roleProfiles[selected.role]?.label || selected.role}</p>
  <button disabled={selected._id===user._id} onClick={toggleActive}>{selected.isActive?'Bloquer le compte':'Débloquer'}</button>
  <label className="block"><input type="checkbox" checked={selected.emailNotifications!==false} onChange={e=>update(selected._id,{emailNotifications:e.target.checked})}/> Notifications e-mail</label>
  <label className="block"><input type="checkbox" checked={selected.notificationsEnabled!==false} onChange={e=>update(selected._id,{notificationsEnabled:e.target.checked})}/> Autoriser toutes les notifications</label>
- <label>Rôle<select value={selected.role} disabled={selected._id===user._id || (selected.role==='superadmin' && user.role!=='superadmin')} onChange={e=>changeRole(e.target.value)}>{['visitor','editor','support','admin',...(user.role==='superadmin' || selected.role==='superadmin'?['superadmin']:[])].map(r=><option key={r}>{r}</option>)}</select></label>
+ <label>Rôle<select value={selected.role} disabled={selected._id===user._id || (selected.role==='superadmin' && user.role!=='superadmin')} onChange={e=>changeRole(e.target.value)}>{['visitor','editor','support','admin',...(user.role==='superadmin' || selected.role==='superadmin'?['superadmin']:[])].map(r=><option key={r} value={r}>{roleProfiles[r].label}</option>)}</select></label>
+ <p className="text-sm text-slate-600">{roleProfiles[selected.role]?.description}</p>
  <form className="space-y-2" onSubmit={e=>{e.preventDefault();update(selected._id,profile);}}>
  {profileFields.map(k=><label key={k} className="block">{k}<input className="border p-2 w-full" value={profile[k] || ''} onChange={e=>setProfile(p=>({...p,[k]:e.target.value}))}/></label>)}
  <button className="border px-3 py-2">Enregistrer les informations</button></form>

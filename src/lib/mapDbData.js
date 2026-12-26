@@ -24,7 +24,7 @@ export function mapVideo(video) {
 export function mapGalleryFolder(folder) {
   return {
     ...folder,
-    coverImage: folder.cover_image || folder.coverImage,
+    coverImage: folder.cover_image || folder.coverImage || folder.previewImage || '',
     photoCount: folder.photo_count || folder.photoCount || 0,
   };
 }

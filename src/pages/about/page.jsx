@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import SocialLinks from '../../components/SocialLinks';
 import PageExtras from '../../components/PageExtras';
@@ -57,11 +58,7 @@ function About() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['about.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20golden%20light%20streaming%20through%20stained%20glass%20windows%20in%20a%20modern%20church%20interior%2C%20people%20worshipping%20with%20raised%20hands%2C%20soft%20bokeh%2C%20spiritual%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20wide%20angle%20shot%2C%20professional%20photography&width=1400&height=500&seq=about-hero-1&orientation=landscape"}
-          alt="About Emmaus"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['about.hero']?.image} alt={blocks['about.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1
@@ -105,14 +102,14 @@ function About() {
         <div className="w-full px-4 md:px-6 lg:px-8">
           <div className="max-w-5xl mx-auto">
             <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-center">
-              <div className="w-full md:w-1/2">
+              {blocks['about.history']?.image && <div className="w-full md:w-1/2">
                 <img
-                  src={blocks['about.history']?.image || undefined}
-                  alt={t('about.history')}
+                  src={blocks['about.history'].image}
+                  alt={blocks['about.history'].imageAlt || t('about.history')}
                   className="w-full h-64 md:h-80 object-cover rounded-2xl"
                 />
-              </div>
-              <div className="w-full md:w-1/2">
+              </div>}
+              <div className={'w-full '+(blocks['about.history']?.image?'md:w-1/2':'')}>
                 <h2
                   className="text-2xl md:text-3xl font-bold text-gray-900 mb-4"
                   style={{ fontFamily: 'Playfair Display, serif' }}
@@ -236,14 +233,14 @@ function About() {
         <div className="w-full px-4 md:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
-              <div className="w-full md:w-2/5 flex-shrink-0">
+              {(blocks['about.pastor']?.image || siteSettings.pastor.photo) && <div className="w-full md:w-2/5 flex-shrink-0">
                 <img
                   src={blocks['about.pastor']?.image || siteSettings.pastor.photo || undefined}
                   alt={siteSettings.pastor.name}
                   className="w-full h-72 md:h-96 object-cover rounded-2xl"
                 />
-              </div>
-              <div className="w-full md:w-3/5">
+              </div>}
+              <div className={'w-full '+(blocks['about.pastor']?.image || siteSettings.pastor.photo?'md:w-3/5':'')}>
                 <h2
                   className="text-2xl md:text-3xl font-bold text-gray-900 mb-4"
                   style={{ fontFamily: 'Playfair Display, serif' }}

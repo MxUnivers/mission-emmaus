@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import SocialLinks from '../../components/SocialLinks';
 import { contactValues } from '../../config/settings';
@@ -93,11 +94,7 @@ function Contact() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['contact.hero']?.image || "https://readdy.ai/api/search-image?query=Warm%20welcoming%20church%20reception%20area%2C%20friendly%20people%20greeting%20visitors%2C%20modern%20church%20interior%20with%20warm%20golden%20lighting%2C%20hospitality%20desk%2C%20amber%20and%20inviting%20atmosphere%2C%20professional%20photography&width=1400&height=500&seq=contact-hero-1&orientation=landscape"}
-          alt="Contact"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['contact.hero']?.image} alt={blocks['contact.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1

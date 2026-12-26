@@ -3,7 +3,7 @@ import Modal from './Modal';
 import LanguageTabs from './LanguageTabs';
 import { useConfirm } from './ConfirmationProvider';
 import { apiFetch } from '../lib/api';
-import { uploadImage } from '../lib/imagekit';
+import OptionalImageField, { useImageDrafts } from './OptionalImageField';
 
 const languages=['fr','en','de','zh','es','it','pt'];
 const profileFrom=settings=>({name:settings?.pastor?.name || '',title:{...(settings?.pastor?.title || {})},
@@ -11,18 +11,15 @@ const profileFrom=settings=>({name:settings?.pastor?.name || '',title:{...(setti
 
 export default function PastorEditor({settings,onClose,onSaved}){
  const confirm=useConfirm();
+ const images=useImageDrafts();
  const [base,setBase]=useState(settings),[profile,setProfile]=useState(()=>profileFrom(settings));
  const [lang,setLang]=useState('fr'),[mentions,setMentions]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[conflict,setConflict]=useState(false);
- async function upload(file){
-   if(!file)return;
-   setBusy(true);setError('');
-   try{const photo=await uploadImage(file);setProfile(p=>({...p,photo}));}catch(e){setError(e.message);}finally{setBusy(false);}
- }
  async function save(e){
    e.preventDefault();setBusy(true);setError('');
    try{
-     const result=await apiFetch('/api/settings/pastor',{method:'PATCH',lang:'raw',body:{...profile,
+     const uploaded=await images.resolve();
+     const result=await apiFetch('/api/settings/pastor',{method:'PATCH',lang:'raw',body:{...profile,...uploaded,
        replaceMentions:mentions,...(base?.updatedAt?{expectedUpdatedAt:base.updatedAt}:{})}});
      onSaved({...result,previousUpdatedAt:base?.updatedAt});onClose();
    }catch(e){setError(e.message);setConflict(e.status===409);}finally{setBusy(false);}
@@ -32,7 +29,7 @@ export default function PastorEditor({settings,onClose,onSaved}){
    setBusy(true);
    try{
      const current=await apiFetch('/api/settings',{lang:'raw'});
-     setBase(current);setProfile(profileFrom(current));setError('');setConflict(false);
+     images.clear();setBase(current);setProfile(profileFrom(current));setError('');setConflict(false);
    }catch(e){setError(e.message);}finally{setBusy(false);}
  }
  return <Modal title="Identité du pasteur" onClose={()=>!busy && onClose()}>
@@ -45,15 +42,12 @@ export default function PastorEditor({settings,onClose,onSaved}){
        <LanguageTabs codes={languages} value={lang} onChange={setLang}/>
        <label className="block">Titre ({lang})<input maxLength={200} className="mt-1 w-full rounded border p-2"
          value={profile.title[lang] || ''} onChange={e=>setProfile(p=>({...p,title:{...p.title,[lang]:e.target.value}}))}/></label>
-       <label className="block">Message pastoral de secours ({lang})<textarea maxLength={5000} className="mt-1 w-full rounded border p-2"
+       <label className="block">Message pastoral de secours ({lang})<textarea aria-label={'Message pastoral de secours ('+lang+')'} maxLength={5000} className="mt-1 w-full rounded border p-2"
          value={profile.message[lang] || ''} onChange={e=>setProfile(p=>({...p,message:{...p.message,[lang]:e.target.value}}))}/></label>
      </fieldset>
-     <label className="block font-medium">Photo du pasteur (URL)<input type="url" className="mt-1 w-full rounded border p-2"
-       value={profile.photo} onChange={e=>setProfile(p=>({...p,photo:e.target.value}))}/></label>
-     <label className="block text-sm">Téléverser une photo via ImageKit<input type="file" accept="image/*" disabled={busy}
-       className="mt-1 block" onChange={e=>upload(e.target.files[0])}/></label>
+     <OptionalImageField label="Photo du pasteur" value={profile.photo} file={images.files.photo} disabled={busy}
+       onFile={f=>images.select('photo',f)} onChange={photo=>setProfile(p=>({...p,photo}))}/>
      <p className="text-xs text-slate-600">Une image définie dans la section pastorale d’une page reste prioritaire.</p>
-     {/^https?:\/\//i.test(profile.photo) && <img src={profile.photo} alt="Aperçu du pasteur" className="h-24 w-24 rounded object-cover"/>}
      <label className="flex items-start gap-2 rounded bg-amber-50 p-3 text-sm">
        <input type="checkbox" className="mt-1" checked={mentions} onChange={e=>setMentions(e.target.checked)}/>
        <span>Remplacer aussi les mentions de l’ancien nom dans les textes pastoraux de l’accueil et d’À propos.</span>

@@ -2,6 +2,7 @@ import Modal from '../../../components/Modal';
 import AdminThumbnail from '../../../components/AdminThumbnail';
 import LanguageTabs from '../../../components/LanguageTabs';
 import PhotoViewer from '../../../components/PhotoViewer';
+import PendingGalleryPhotos from '../../../components/PendingGalleryPhotos';
 import { useConfirm } from '../../../components/ConfirmationProvider';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../../lib/api';
@@ -27,8 +28,9 @@ export default function AdminGallery(){
  function edit(f){setEditing(f?{...f}:{name:{},description:{},event:null,isPublished:true,order:100});setLang('fr');}
  async function save(e){e.preventDefault();await run(async()=>{const {_id, name,description,event,coverImage,isPublished,order}=editing;await apiFetch('/api/gallery/folders'+(_id?'/'+_id:''),{method:_id?'PUT':'POST',body:{name,description,event:event || null,coverImage,isPublished,order}});setEditing(null);await load();});}
  async function removeFolder(f){if(!await confirmAction({message:'Supprimer cette galerie et ses photos ?',image:f.coverImage,label:'Supprimer'}))return;await run(async()=>{await apiFetch('/api/gallery/folders/'+f._id,{method:'DELETE'});await load();});}
- async function addFiles(e){const files=Array.from(e.target.files || []);e.target.value='';if(files.length+images.length>10){setMessage('Maximum 10 photos par galerie.');return;}
- await run(async()=>{try{let order=Math.max(-1,...images.map(i=>i.order ?? 0))+1;for(const file of files){const imageUrl=await uploadImage(file);await apiFetch('/api/gallery/images',{method:'POST',body:{folder:selected._id,imageUrl,order:order++}});}}finally{await photos(selected._id);await load();}});}
+ async function addPhoto(file,offset){const order=Math.max(-1,...images.map(i=>i.order ?? 0))+1+offset;
+   const imageUrl=await uploadImage(file);await apiFetch('/api/gallery/images',{method:'POST',body:{folder:selected._id,imageUrl,order}});}
+ async function finishPhotos(){await photos(selected._id);await load();}
  async function removeImage(img){if(!await confirmAction({message:'Supprimer cette photo de la galerie ?',image:img.imageUrl,label:'Supprimer'}))return;await run(async()=>{await apiFetch('/api/gallery/images/'+img._id,{method:'DELETE'});await photos(selected._id);await load();});}
  async function saveCaption(e){e.preventDefault();await run(async()=>{await apiFetch('/api/gallery/images/'+imageEditing._id,{method:'PUT',body:{caption:imageEditing.caption || {},description:imageEditing.description || {},order:imageEditing.order ?? 0}});setImageEditing(null);await photos(selected._id);});}
  async function movePhoto(index,step){
@@ -38,8 +40,8 @@ export default function AdminGallery(){
  }
  async function cover(img){await run(async()=>{await apiFetch('/api/gallery/folders/'+selected._id,{method:'PUT',body:{coverImage:img.imageUrl}});await load();setMessage('Couverture enregistrée.');});}
  return <section className="space-y-4"><h1 className="text-2xl font-bold">Gestion des galeries</h1>{message && <p role="status">{message}</p>}
- {selected ? <><button onClick={()=>{setSelected(null);setImages([]);}}>← Galeries</button><h2 className="text-xl">{selected.name?.fr} · {images.length}/10 photos</h2>
- <label className="block">Ajouter des photos via ImageKit<input type="file" accept="image/*" multiple disabled={busy || images.length>=10} onChange={addFiles}/></label>
+ {selected ? <><button disabled={busy} onClick={()=>{setSelected(null);setImages([]);}}>← Galeries</button><h2 className="text-xl">{selected.name?.fr} · {images.length}/10 photos</h2>
+ <PendingGalleryPhotos key={selected._id} count={images.length} onUpload={addPhoto} onFinished={finishPhotos} onBusy={setBusy}/>
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{images.map((i,index)=><div key={i._id} className="rounded-lg border bg-white p-2">
  <button type="button" className="block w-full" aria-label={'Ouvrir la photo '+(index+1)} onClick={()=>setPreviewIndex(index)}><img src={i.imageUrl} alt={i.caption?.fr || ''} className="aspect-square object-cover w-full rounded"/></button>
  <div className="flex flex-wrap gap-2 py-2"><button type="button" disabled={busy || index===0} onClick={()=>movePhoto(index,-1)} aria-label={'Monter la photo '+(index+1)}>↑</button>
@@ -48,7 +50,7 @@ export default function AdminGallery(){
  </> : <><button className="rounded bg-amber-500 px-3 py-2" onClick={()=>edit(null)}>+ Créer une galerie</button>
  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{folders.map(f=><article key={f._id} className="overflow-hidden rounded-xl border bg-white shadow-sm">
  <button className="block w-full text-left" onClick={()=>open(f)}>
- <AdminThumbnail src={f.coverImage} className="h-36 w-full rounded-none"/>
+ <AdminThumbnail src={f.coverImage || f.previewImage} className="h-36 w-full rounded-none"/>
  <span className="block p-3 font-semibold">{f.name?.fr} · {f.photoCount}/10</span></button>
  <div className="flex gap-3 px-3 pb-3"><button className="rounded border px-3 py-1" onClick={()=>edit(f)}>Modifier</button><button className="rounded border px-3 py-1 text-red-700" disabled={busy} onClick={()=>removeFolder(f)}>Supprimer</button></div></article>)}</div>
  <div className="flex gap-3"><button disabled={page<=1} onClick={()=>setPage(page-1)}>Précédent</button>{page}/{pages}<button disabled={page>=pages} onClick={()=>setPage(page+1)}>Suivant</button></div></>}

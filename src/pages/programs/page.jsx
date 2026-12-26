@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import { useState } from 'react';
@@ -37,11 +38,7 @@ function Programs() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['programs.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20interior%20with%20warm%20lighting%2C%20worship%20service%20atmosphere%2C%20people%20sitting%20in%20elegant%20pews%2C%20golden%20ambient%20light%2C%20spiritual%20and%20peaceful%20mood%2C%20amber%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=programs-hero-1&orientation=landscape"}
-          alt="Programmes"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['programs.hero']?.image} alt={blocks['programs.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1

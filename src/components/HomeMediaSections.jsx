@@ -30,12 +30,12 @@ export default function HomeMediaSections({ order, events, videos, galleryFolder
                 className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition-all cursor-pointer"
                 onClick={() => handleNav(`/events/${event.id}`)}
               >
-                <div className="relative h-48 md:h-56 overflow-hidden">
-                  <img
+                <div className="relative h-48 md:h-56 overflow-hidden bg-gradient-to-br from-emerald-900 to-amber-700">
+                  {event.image && <img
                     src={event.image}
                     alt={event.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  />}
                   <div className="absolute top-4 left-4 bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-medium">
                     {formatDate(event.date)}
                   </div>
@@ -144,14 +144,14 @@ export default function HomeMediaSections({ order, events, videos, galleryFolder
             {galleryFolders.map((folder) => (
               <div
                 key={folder.id}
-                className="group relative rounded-xl overflow-hidden cursor-pointer aspect-[4/3]"
+                className="group relative rounded-xl overflow-hidden cursor-pointer aspect-[4/3] bg-gradient-to-br from-emerald-900 to-amber-700"
                 onClick={() => handleNav(`/gallery/${folder.id}`)}
               >
-                <img
+                {folder.coverImage && <img
                   src={folder.coverImage}
                   alt={folder.name}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+                />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
                 <div className="absolute bottom-0 left-0 right-0 p-3 md:p-4">
                   <h3 className="font-semibold text-white text-sm mb-1">

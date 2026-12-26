@@ -69,11 +69,11 @@ try {
   const context=await browser.newContext({viewport:{width:390,height:844}});
   context.on('requestfailed',request=>failedRequests.push(request.method()+' '+new URL(request.url()).pathname+' '+request.failure()?.errorText));
   let videoFixture,videoUploads=0,imageUploads=0;
-  const imageFixture=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==','base64');
+  const imageFixture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=','base64');
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='upload.imagekit.io' && u.pathname==='/api/v1/files/upload'){
-      if(route.request().postDataBuffer()?.toString('latin1').includes('filename="program.jpg"')){
+      if(/filename="(?:program|page|gallery)\.png"/.test(route.request().postDataBuffer()?.toString('latin1') || '')){
         imageUploads++;
         return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({url:url+'/test-program.jpg'})});
       }
@@ -84,13 +84,21 @@ try {
     if(u.hostname==='127.0.0.1' && u.pathname==='/test-video.webm' && videoFixture)
       return route.fulfill({status:200,contentType:'video/webm',body:videoFixture});
     if(u.hostname==='127.0.0.1' && u.pathname==='/test-program.jpg')
-      return route.fulfill({status:200,contentType:'image/jpeg',body:imageFixture});
+      return route.fulfill({status:200,contentType:'image/png',body:imageFixture});
     return ['127.0.0.1','localhost'].includes(u.hostname) || ['data:','blob:'].includes(u.protocol)
       ?route.continue():route.abort();
   });
   const page=browserPage=await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url+'/');
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
+  const navigation=page.getByRole('dialog',{name:'Navigation'});
+  await navigation.getByRole('link',{name:'Contact',exact:true}).waitFor();
+  await navigation.getByRole('link',{name:'Vidéos',exact:true}).click();
+  await page.waitForURL('**/videos');
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
+  await page.keyboard.press('Escape');await navigation.waitFor({state:'hidden'});
   const visitorContext=await browser.newContext();
   await visitorContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'
     ?route.continue():route.abort());
@@ -103,6 +111,10 @@ try {
   await visitorPage.locator('button[type=submit]').click();
   await visitorPage.waitForURL('**/account');
   await visitorPage.getByRole('heading',{name:'Mon compte'}).waitFor();
+  assert.equal(await visitorPage.getByRole('link',{name:'Accéder à mon espace de gestion'}).count(),0);
+  await visitorPage.getByRole('button',{name:'Contenus publiés'}).click();
+  await visitorPage.getByRole('link',{name:'Galeries'}).waitFor();
+  await visitorPage.getByRole('button',{name:'Profil',exact:true}).click();
   await visitorPage.getByLabel('Prénom',{exact:true}).fill('Marie');
   await visitorPage.getByLabel('Nom de famille',{exact:true}).fill('Test');
   await visitorPage.getByLabel('Téléphone',{exact:true}).fill('0123456789');
@@ -153,8 +165,9 @@ try {
   await programDialog.getByRole('button',{name:'EN',exact:true}).click();
   await programDialog.getByLabel('Titre (en)').fill('Illustrated program');
   await programDialog.getByRole('button',{name:'FR',exact:true}).click();
-  await programDialog.locator('input[type=file]').setInputFiles({name:'program.jpg',mimeType:'image/jpeg',buffer:imageFixture});
-  await page.waitForFunction(expected=>Array.from(document.querySelectorAll('input[type=url]')).some(i=>i.value===expected),url+'/test-program.jpg');
+  await programDialog.locator('input[type=file]').setInputFiles({name:'program.png',mimeType:'image/png',buffer:imageFixture});
+  await programDialog.getByRole('img',{name:'Aperçu de l’image'}).waitFor();
+  assert.equal(imageUploads,0);
   await programDialog.getByLabel('Crédit de l’image').fill('Auteur · CC0 1.0');
   await programDialog.getByLabel('Lien de la source').fill('https://commons.wikimedia.org/wiki/File:Example.jpg');
   await programDialog.getByLabel('Publié',{exact:true}).check();
@@ -212,11 +225,14 @@ try {
   await dialog.getByLabel('Titre (en)',{exact:true}).fill('About our church');
   await dialog.getByRole('button',{name:'FR',exact:true}).click();
   await dialog.getByLabel('Libellé du premier bouton (fr)',{exact:true}).fill('Écrire à la mission');
-  await dialog.getByText('Liens des boutons',{exact:true}).click();
   await dialog.getByLabel('Lien du premier bouton',{exact:true}).fill('/contact');
+  await dialog.getByLabel('Choisir une image sur cet appareil').setInputFiles({name:'page.png',mimeType:'image/png',buffer:imageFixture});
+  await dialog.getByRole('img',{name:'Aperçu de l’image'}).waitFor();
+  assert.equal(imageUploads,1);
   await dialog.getByLabel('Troisième texte (fr)',{exact:true}).fill('Texte complémentaire de la bannière');
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
+  assert.equal(imageUploads,2);
   const publicContext=await browser.newContext();
   await publicContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'
     ?route.continue():route.abort());
@@ -265,7 +281,6 @@ try {
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Modifier Objectifs',exact:true}).click();
-  await dialog.getByText('Liens des boutons',{exact:true}).click();
   await dialog.getByLabel('Utiliser uniquement les actions renseignées').check();
   await dialog.getByRole('button',{name:'Enregistrer'}).click();
   await dialog.waitFor({state:'hidden'});
@@ -317,12 +332,18 @@ try {
   await page.getByRole('button',{name:/Galerie de test/}).click();
   await page.getByRole('button',{name:'Descendre la photo 1'}).click();
   await page.getByRole('button',{name:'Monter la photo 2'}).waitFor();
+  await page.getByLabel('Choisir des photos sur cet appareil').setInputFiles({name:'gallery.png',mimeType:'image/png',buffer:imageFixture});
+  await page.getByRole('img',{name:'Aperçu de gallery.png'}).waitFor();
+  assert.equal(imageUploads,2);
+  await page.getByRole('button',{name:'Envoyer les photos'}).click();
+  await page.getByText('Galerie de test · 3/10 photos').waitFor();
+  assert.equal(imageUploads,3);
   videoFixture=await makeSilentVideo(page);
   await page.getByRole('button',{name:'Ouvrir le menu'}).click();
   await page.getByRole('link',{name:'Vidéos',exact:true}).click();
   await page.getByRole('button',{name:'Ajouter',exact:true}).click();
   const videoDialog=page.getByRole('dialog',{name:'Vidéos'});
-  await videoDialog.getByLabel('title (fr)').fill('Vidéo de test');
+  await videoDialog.getByLabel('Titre (fr)').fill('Vidéo de test');
   await videoDialog.locator('input[type=date]').fill('2030-01-01');
   await videoDialog.getByLabel('Lien URL de la vidéo').fill(url+'/test-video.webm');
   await videoDialog.getByRole('button',{name:'Prévisualiser la vidéo'}).click();
@@ -492,6 +513,7 @@ try {
   await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
   await page.getByText('Modifié par la modération',{exact:true}).waitFor();
   await page.goto(url+'/account');
+  await page.getByRole('button',{name:'Mes contributions'}).click();
   await page.getByText('Commentaire corrigé',{exact:true}).waitFor();
   await page.goto(url+'/admin/users');
   await page.getByRole('button',{name:/ui@example.test/}).click();

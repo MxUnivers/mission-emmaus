@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import HomeMediaSections from '../../components/HomeMediaSections';
 import { mediaOrderFrom, mediaAnchors } from '../../lib/mediaOrder';
 import BlockDetails from '../../components/BlockDetails';
@@ -97,11 +98,7 @@ function Home() {
     <div>
       {/* Hero Section */}
       <section className="relative h-[420px] md:h-[600px] lg:h-[700px] flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['home.hero']?.image || "https://images.unsplash.com/photo-1504052434569-70ad5836ab65?w=1920&h=1080&fit=crop"}
-          alt="Hero background"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['home.hero']?.image} alt={blocks['home.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/20 to-black/30"></div>
         <div className="relative z-10 text-center text-white px-4 max-w-4xl mx-auto">
           <h1
@@ -203,7 +200,7 @@ function Home() {
         <div className="w-full px-4 md:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto">
             <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
-              <div className="w-full md:w-1/3 flex-shrink-0">
+              {(blocks['home.pastor']?.image || siteSettings.pastor.photo) && <div className="w-full md:w-1/3 flex-shrink-0">
                 <div className="relative">
                   <img
                     src={blocks['home.pastor']?.image || siteSettings.pastor.photo || undefined}
@@ -214,8 +211,10 @@ function Home() {
                     {siteSettings.pastor.name}
                   </div>
                 </div>
-              </div>
-              <div className="w-full md:w-2/3">
+              </div>}
+              <div className={'w-full '+(blocks['home.pastor']?.image || siteSettings.pastor.photo?'md:w-2/3':'')}>
+                {!(blocks['home.pastor']?.image || siteSettings.pastor.photo) && siteSettings.pastor.name &&
+                  <p className="mb-2 font-semibold text-amber-700">{siteSettings.pastor.name}</p>}
                 <h2
                   className="text-2xl md:text-3xl font-bold text-gray-900 mb-4"
                   style={{ fontFamily: 'Playfair Display, serif' }}

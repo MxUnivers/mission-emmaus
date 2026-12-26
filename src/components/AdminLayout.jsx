@@ -1,5 +1,5 @@
-import { Sidebar } from 'react-pro-sidebar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Menu } from 'lucide-react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
@@ -7,6 +7,8 @@ import { siteSettings } from '../config/settings';
 import NotificationBell from './NotificationBell';
 import LanguageFlag from './LanguageFlag';
 import { languages, languageName } from '../lib/languages';
+import { canAccessAdminPath, roleProfiles } from '../lib/accountNavigation';
+import SideDrawer from './SideDrawer';
 
 const menuGroups = [
   { label:'Vue générale', paths:['/admin'] },
@@ -22,6 +24,12 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  useEffect(()=>{setSidebarOpen(false);setLangMenuOpen(false);},[location.pathname]);
+  useEffect(()=>{
+    const media=window.matchMedia('(min-width: 1024px)');
+    const change=()=>{if(media.matches)setSidebarOpen(false);};
+    media.addEventListener('change',change);return()=>media.removeEventListener('change',change);
+  },[]);
 
   if(loading) return <p className="p-6">Chargement…</p>;
   if (!user) {
@@ -76,6 +84,11 @@ export default function AdminLayout() {
     );
   }
 
+  if(!canAccessAdminPath(role,location.pathname))return <section className="p-8 space-y-3">
+    <h1 className="text-xl font-bold">Accès refusé</h1><p>Votre profil ne donne pas accès à cette rubrique.</p>
+    <Link className="underline" to="/admin">Retour à mon espace de gestion</Link>
+  </section>;
+
   const menuItems = [
     { path: '/admin', icon: 'ri-dashboard-line', label: t('admin.dashboard') },
     { path: '/admin/messages', icon: 'ri-message-3-line', label: t('admin.messages') },
@@ -101,32 +114,17 @@ export default function AdminLayout() {
     navigate('/');
   };
 
-  return (
-    <div className="min-h-screen flex">
-      <div className="lg:sticky lg:top-0 lg:h-dvh lg:flex-shrink-0">
-      <Sidebar width="256px" breakPoint="lg" customBreakPoint="1024px"
-        toggled={sidebarOpen} onBackdropClick={()=>setSidebarOpen(false)}
-        backgroundColor="#1A1A2E" rootStyles={{height:'100dvh',zIndex:50,border:0}}>
-      <div className="flex flex-col h-full">
-        <div className="flex items-center justify-between p-4 border-b border-white/10">
+  const sidebarContent=<div className="flex h-full flex-col bg-[#1A1A2E]">
+        <div className="hidden items-center justify-between p-4 border-b border-white/10 lg:flex">
           <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Playfair Display, serif' }}>
             Administration
           </h2>
-          <button
-            className="lg:hidden text-white w-6 h-6 flex items-center justify-center"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <i className="ri-close-line text-xl"></i>
-          </button>
         </div>
 
         <nav className="p-3 space-y-1 overflow-y-auto flex-1">
           {menuGroups.map(group=>{
-            const items=group.paths.map(path=>menuItems.find(item=>item.path===path)).filter(Boolean).filter(item=>{
-            if(['admin','superadmin'].includes(role)) return true;
-            if(role==='support') return ['/admin','/admin/messages','/admin/comments','/admin/requests','/admin/newsletter'].includes(item.path);
-            return !['/admin/users','/admin/members','/admin/requests','/admin/newsletter'].includes(item.path);
-            });
+            const items=group.paths.map(path=>menuItems.find(item=>item.path===path)).filter(Boolean)
+              .filter(item=>canAccessAdminPath(role,item.path));
             if(!items.length)return null;
             return <div key={group.label} className="pb-3">
               <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-white/50">{group.label}</p>
@@ -194,9 +192,11 @@ export default function AdminLayout() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs text-white truncate">{user.email}</p>
-              <span className="text-[10px] text-white/50 uppercase">{role}</span>
+              <span className="text-[10px] text-white/70">{roleProfiles[role]?.label || role}</span>
             </div>
           </div>
+          <Link to="/account" onClick={()=>setSidebarOpen(false)} className="block px-3 py-2 text-sm text-white/80 hover:text-white">Mon profil</Link>
+          <Link to="/" onClick={()=>setSidebarOpen(false)} className="block px-3 py-2 text-sm text-white/80 hover:text-white">Retour au site</Link>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors"
@@ -207,20 +207,25 @@ export default function AdminLayout() {
             {t('nav.logout')}
           </button>
         </div>
-      </div>
-      </Sidebar>
-      </div>
+      </div>;
+  return (
+    <div className="min-h-screen flex">
+      <aside aria-label="Navigation de l’administration" className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">{sidebarContent}</aside>
+      {sidebarOpen && <SideDrawer side="left" title="Navigation de l’administration" onClose={()=>setSidebarOpen(false)}>
+        <div className="-m-4 h-full">{sidebarContent}</div>
+      </SideDrawer>}
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="flex items-center gap-3 px-4 py-3 border-b" style={{ backgroundColor: 'white' }}>
           <button
             aria-label="Ouvrir le menu"
+            aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(true)}
             className="w-8 h-8 flex items-center justify-center rounded-md lg:hidden"
             style={{ color: siteSettings.colors.text }}
           >
-            <i className="ri-menu-line text-xl"></i>
+            <Menu size={22}/>
           </button>
           <h1 className="text-sm font-semibold" style={{ color: siteSettings.colors.text }}>
             {menuItems.find(item=>item.path===location.pathname)?.label || 'Administration'}

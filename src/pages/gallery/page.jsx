@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import { useState } from 'react';
 import Pagination from '../../components/Pagination';
@@ -24,11 +25,7 @@ function Gallery() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['gallery.hero']?.image || "https://readdy.ai/api/search-image?query=Beautiful%20church%20photo%20gallery%20wall%2C%20warm%20gallery%20lighting%2C%20framed%20photos%20of%20Christian%20events%2C%20modern%20exhibition%20space%2C%20amber%20and%20gold%20tones%2C%20professional%20interior%20photography%2C%20elegant%20gallery%20atmosphere&width=1400&height=500&seq=gallery-hero-1&orientation=landscape"}
-          alt="Galerie"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['gallery.hero']?.image} alt={blocks['gallery.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1
@@ -52,14 +49,14 @@ function Gallery() {
               {folders.map((folder) => (
                 <div
                   key={folder.id}
-                  className="group relative rounded-xl overflow-hidden cursor-pointer aspect-[4/3]"
+                  className="group relative rounded-xl overflow-hidden cursor-pointer aspect-[4/3] bg-gradient-to-br from-emerald-900 to-amber-700"
                   onClick={() => handleNav(`/gallery/${folder.id}`)}
                 >
-                  <img
+                  {folder.coverImage && <img
                     src={folder.coverImage}
                     alt={folder.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  />}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
                   <div className="absolute bottom-0 left-0 right-0 p-5 md:p-6">
                     <h3 className="font-semibold text-white text-lg mb-1">

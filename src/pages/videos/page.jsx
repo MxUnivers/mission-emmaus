@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
@@ -63,11 +64,7 @@ function Videos() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['videos.hero']?.image || "https://readdy.ai/api/search-image?query=Modern%20church%20video%20recording%20studio%2C%20professional%20camera%20setup%2C%20warm%20ambient%20lighting%2C%20Christian%20worship%20video%20production%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%2C%20media%20ministry%20atmosphere&width=1400&height=500&seq=videos-hero-1&orientation=landscape"}
-          alt="Vidéos"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['videos.hero']?.image} alt={blocks['videos.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1
@@ -125,11 +122,11 @@ function Videos() {
                     className="relative h-48 bg-gray-100 flex items-center justify-center cursor-pointer overflow-hidden"
                     onClick={() => selectVideo(video)}
                   >
-                    <img
+                    {video.thumbnail && <img
                       src={video.thumbnail || undefined}
                       alt={video.title}
                       className="absolute inset-0 w-full h-full object-cover"
-                    />
+                    />}
                     <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors"></div>
                     <div className="w-14 h-14 rounded-full bg-amber-500/90 flex items-center justify-center group-hover:scale-110 transition-transform relative z-10">
                       <i className="ri-play-fill text-white text-2xl"></i>

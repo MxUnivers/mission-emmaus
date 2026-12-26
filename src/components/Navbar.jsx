@@ -1,283 +1,92 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Menu, House, Info, Users, BookOpen, CalendarDays, Images, Video, Mail, UserRound, LayoutDashboard, LogIn, LogOut } from 'lucide-react';
 import NotificationBell from './NotificationBell';
-import { useState, useEffect } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import SideDrawer from './SideDrawer';
+import LanguageFlag from './LanguageFlag';
 import { siteSettings } from '../config/settings';
 import { useTranslation } from '../hooks/useTranslation';
 import { useAuth } from '../hooks/useAuth';
 import { languages } from '../lib/languages';
-import LanguageFlag from './LanguageFlag';
 
-export default function Navbar() {
-  const { t, lang, changeLang } = useTranslation();
-  const { user, logout, isAdmin } = useAuth();
-  const [isOpen, setIsOpen] = useState(false);
-  const [scrolled, setIsScrolled] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const navigate = useNavigate();
+const links=[['/','nav.home',House],['/about','nav.about',Info],['/communities','nav.communities',Users],
+  ['/programs','nav.programs',BookOpen],['/events','nav.events',CalendarDays],['/gallery','nav.gallery',Images],
+  ['/videos','nav.videos',Video],['/contact','nav.contact',Mail]];
+const heroPaths=new Set(links.map(([path])=>path));
+
+export default function Navbar(){
+  const {t,lang,changeLang}=useTranslation();
+  const {user,logout,isAdmin}=useAuth();
   const {pathname}=useLocation();
-  const heroPaths=new Set(['/','/about','/communities','/programs','/events','/gallery','/videos','/contact']);
-  const isScrolled=scrolled || !heroPaths.has(pathname);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-  useEffect(()=>{setIsOpen(false);setLangMenuOpen(false);setUserMenuOpen(false);},[pathname]);
-
-  const navLinks = [
-    { path: '/', label: t('nav.home') },
-    { path: '/about', label: t('nav.about') },
-    { path: '/communities', label: t('nav.communities') },
-    { path: '/programs', label: t('nav.programs') },
-    { path: '/events', label: t('nav.events') },
-    { path: '/gallery', label: t('nav.gallery') },
-    { path: '/videos', label: t('nav.videos') },
-    { path: '/contact', label: t('nav.contact') },
-    ...(user ? [{path:'/account',label:'Mon compte'}] : []),
-  ];
-
-
-  const handleNav = (path) => {
-    navigate(path);
-    setIsOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-    setUserMenuOpen(false);
-  };
-
-  return (
-    <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled
-          ? 'bg-white/95 backdrop-blur-md shadow-sm'
-          : 'bg-transparent'
-      }`}
-    >
-      <div className="w-full px-4 md:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 md:h-20">
-          {/* Logo */}
-          <div
-            className="flex items-center gap-3 cursor-pointer"
-            onClick={() => handleNav('/')}
-          >
-            <img
-              src={siteSettings.logo}
-              alt={siteSettings.logoAlt}
-              className="h-10 w-10 md:h-12 md:w-12 object-contain rounded-full"
-            />
-            <span
-              className={`font-bold text-lg md:text-xl transition-colors ${
-                isScrolled ? 'text-gray-900' : 'text-white'
-              }`}
-              style={{ fontFamily: 'Playfair Display, serif' }}
-            >
-              {siteSettings.siteName}
-            </span>
-          </div>
-
-          {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-1">
-            {navLinks.map((link) => (
-              <button
-                key={link.path}
-                onClick={() => handleNav(link.path)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-all hover:bg-black/5 whitespace-nowrap ${
-                  isScrolled
-                    ? 'text-gray-700 hover:text-gray-900'
-                    : 'text-white/90 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                {link.label}
-              </button>
-            ))}
-            {user && isAdmin && (
-              <Link
-                to="/admin"
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-all hover:bg-black/5 whitespace-nowrap ${
-                  isScrolled
-                    ? 'text-amber-600 hover:text-amber-700'
-                    : 'text-amber-300 hover:text-amber-200 hover:bg-white/10'
-                }`}
-              >
-                {t('nav.admin')}
-              </Link>
-            )}
-          </div>
-
-          {/* Right side: Language + User + Mobile menu */}
-          <div className="flex items-center gap-2">
-            {/* Language Selector */}
-            <div className="relative">
-              <button
-                onClick={() => setLangMenuOpen(!langMenuOpen)}
-                className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                  isScrolled
-                    ? 'text-gray-700 hover:bg-gray-100'
-                    : 'text-white hover:bg-white/10'
-                }`}
-              >
-                <span className="text-base">
-                  <LanguageFlag code={lang} />
-                </span>
-                <span className="hidden sm:inline uppercase text-xs">
-                  {lang}
-                </span>
-                <i className="ri-arrow-down-s-line text-xs"></i>
-              </button>
-
-              {langMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
-                  {languages.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => {
-                        changeLang(l.code);
-                        setLangMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-gray-50 ${
-                        lang === l.code
-                          ? 'text-amber-600 font-medium bg-amber-50'
-                          : 'text-gray-700'
-                      }`}
-                    >
-                      <LanguageFlag code={l.code} />
-                      <span>{l.name}</span>
-                      {lang === l.code && (
-                        <i className="ri-check-line ml-auto text-amber-600"></i>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <NotificationBell user={user} dark={isScrolled}/>
-            {!user && <Link to="/login" className={`hidden lg:block px-3 py-2 text-sm ${isScrolled?'text-gray-700':'text-white'}`}>Connexion</Link>}
-            {/* User menu */}
-            {user && (
-              <div className="relative hidden lg:block">
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                    isScrolled
-                      ? 'text-gray-700 hover:bg-gray-100'
-                      : 'text-white hover:bg-white/10'
-                  }`}
-                >
-                  <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium text-white" style={{ backgroundColor: siteSettings.colors.primary }}>
-                    {user.email?.charAt(0).toUpperCase()}
-                  </div>
-                  <i className="ri-arrow-down-s-line text-xs"></i>
-                </button>
-                {userMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
-                    <Link to="/account" onClick={()=>setUserMenuOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-gray-50">Mon compte</Link>
-                    {isAdmin && <Link
-                      to="/admin"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      <i className="ri-dashboard-line"></i>
-                      {t('nav.admin')}
-                    </Link>}
-                    <button
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      <i className="ri-logout-box-line"></i>
-                      {t('nav.logout')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className={`lg:hidden p-2 rounded-lg transition-colors ${
-                isScrolled
-                  ? 'text-gray-700 hover:bg-gray-100'
-                  : 'text-white hover:bg-white/10'
-              }`}
-            >
-              <i className={`ri-${isOpen ? 'close' : 'menu'}-line text-xl`}></i>
-            </button>
-          </div>
-        </div>
+  const [scrolled,setScrolled]=useState(false),[drawer,setDrawer]=useState(false);
+  const [langOpen,setLangOpen]=useState(false),[userOpen,setUserOpen]=useState(false);
+  const solid=scrolled || !heroPaths.has(pathname);
+  useEffect(()=>{
+    const update=()=>setScrolled(window.scrollY>50);
+    update();window.addEventListener('scroll',update);return()=>window.removeEventListener('scroll',update);
+  },[]);
+  useEffect(()=>{setDrawer(false);setLangOpen(false);setUserOpen(false);},[pathname]);
+  useEffect(()=>{
+    const media=window.matchMedia('(min-width: 1280px)');
+    const change=()=>{if(media.matches)setDrawer(false);};
+    media.addEventListener('change',change);return()=>media.removeEventListener('change',change);
+  },[]);
+  function goTop(){setDrawer(false);setUserOpen(false);window.scrollTo({top:0,behavior:'smooth'});}
+  function signOut(){logout();setDrawer(false);setUserOpen(false);}
+  const navClass='rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors '+
+    (solid?'text-slate-700 hover:bg-slate-100':'text-white hover:bg-white/10');
+  const drawerLink='flex items-center gap-3 rounded-lg px-3 py-3 font-medium text-slate-800 hover:bg-amber-50';
+  return <nav aria-label="Navigation principale" className={'fixed inset-x-0 top-0 z-50 transition-colors '+
+    (solid?'bg-white/95 shadow-sm backdrop-blur-md':'bg-transparent')}>
+    <div className="flex h-16 items-center justify-between gap-3 px-4 md:h-20 md:px-6 xl:px-8">
+      <Link to="/" onClick={goTop} className="flex min-w-0 items-center gap-2">
+        {siteSettings.logo && <img src={siteSettings.logo} alt={siteSettings.logoAlt} className="h-10 w-10 rounded-full object-contain md:h-12 md:w-12"/>}
+        <span className={'truncate text-lg font-bold md:text-xl '+(solid?'text-slate-900':'text-white')} style={{fontFamily:'Playfair Display, serif'}}>{siteSettings.siteName}</span>
+      </Link>
+      <div className="hidden items-center gap-0.5 xl:flex">
+        {links.map(([path,key])=><Link key={path} to={path} onClick={goTop} aria-current={pathname===path?'page':undefined} className={navClass}>{t(key)}</Link>)}
+        {user && <Link to="/account" onClick={goTop} className={navClass}>Mon compte</Link>}
+        {isAdmin && <Link to="/admin" onClick={goTop} className={navClass}>{t('nav.admin')}</Link>}
       </div>
-
-      {/* Mobile Menu */}
-      <div className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? 'max-h-[600px] opacity-100' : 'max-h-0 opacity-0'}`}>
-        <div className="bg-white/95 backdrop-blur-md border-t border-gray-100 shadow-lg">
-          <div className="px-4 py-4 space-y-1">
-            {/* Mobile Language Selector */}
-            <div className={`px-4 py-3 transform transition-all duration-300 ${isOpen ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'}`} style={{ transitionDelay: isOpen ? '60ms' : '0ms' }}>
-                <p className="text-xs text-gray-500 mb-2 uppercase tracking-wider">{t('common.language')}</p>
-              <div className="flex flex-wrap gap-2">
-                {languages.map((l, lIndex) => (
-                  <button
-                    key={l.code}
-                    onClick={() => {
-                      changeLang(l.code);
-                      setLangMenuOpen(false);
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap transform duration-300 ${isOpen ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'} ${
-                      lang === l.code
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                    style={{ transitionDelay: isOpen ? `${100 + lIndex * 30}ms` : '0ms' }}
-                  >
-                    <LanguageFlag code={l.code} className="mr-1" />
-                      {l.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className={`border-t border-gray-100 my-2 transform transition-all duration-300 ${isOpen ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'}`} style={{ transitionDelay: isOpen ? '110ms' : '0ms', transformOrigin: 'left' }} />
-
-            {navLinks.map((link, index) => (
-              <button
-                key={link.path}
-                onClick={() => handleNav(link.path)}
-                className={`w-full text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-amber-50 hover:text-amber-700 transition-colors font-medium transform transition-transform duration-200 ${isOpen ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`}
-                style={{ transitionDelay: isOpen ? `${120 + index * 40}ms` : '0ms' }}
-              >
-                {link.label}
-              </button>
-            ))}
-            {!user && <Link to="/login" onClick={()=>setIsOpen(false)} className="block px-4 py-3">Connexion</Link>}
-            {user && (
-              <>
-                {isAdmin && <Link
-                  to="/admin"
-                  onClick={() => setIsOpen(false)}
-                  className={`w-full flex items-center gap-2 px-4 py-3 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors font-medium transform duration-300 ${isOpen ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`}
-                  style={{ transitionDelay: isOpen ? `${120 + navLinks.length * 40}ms` : '0ms' }}
-                >
-                  {t('nav.admin')}
-                </Link>}
-                <button
-                  onClick={() => { handleLogout(); setIsOpen(false); }}
-                  className={`w-full text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-amber-50 hover:text-amber-700 transition-colors font-medium transform duration-300 ${isOpen ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`}
-                  style={{ transitionDelay: isOpen ? `${160 + navLinks.length * 40}ms` : '0ms' }}
-                >
-                  {t('nav.logout')}
-                </button>
-              </>
-            )}
-          </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="relative hidden sm:block">
+          <button type="button" aria-label="Choisir la langue" aria-expanded={langOpen} onClick={()=>{setLangOpen(v=>!v);setUserOpen(false);}} className={navClass}>
+            <LanguageFlag code={lang}/> <span className="uppercase">{lang}</span></button>
+          {langOpen && <div className="absolute right-0 top-full z-10 mt-2 w-44 rounded-xl border bg-white py-1 shadow-lg">
+            {languages.map(l=><button key={l.code} onClick={()=>{changeLang(l.code);setLangOpen(false);}}
+              className={'flex w-full items-center gap-3 px-3 py-2 text-left text-sm '+(lang===l.code?'bg-amber-50':'hover:bg-slate-50')}>
+              <LanguageFlag code={l.code}/>{l.name}</button>)}</div>}
         </div>
+        <NotificationBell user={user} dark={solid}/>
+        {!user && <Link to="/login" className={'hidden xl:block '+navClass}>Connexion</Link>}
+        {user && <div className="relative hidden xl:block">
+          <button type="button" aria-label="Menu du compte" aria-expanded={userOpen} onClick={()=>{setUserOpen(v=>!v);setLangOpen(false);}} className={navClass}>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-white">{user.email?.charAt(0).toUpperCase()}</span></button>
+          {userOpen && <div className="absolute right-0 top-full mt-2 w-44 rounded-xl border bg-white p-2 shadow-lg">
+            <Link to="/account" onClick={goTop} className={drawerLink}>Mon compte</Link>
+            <button onClick={signOut} className={drawerLink}>{t('nav.logout')}</button></div>}
+        </div>}
+        <button type="button" aria-label="Ouvrir le menu de navigation" aria-expanded={drawer} onClick={()=>{setDrawer(true);setLangOpen(false);setUserOpen(false);}}
+          className={'rounded-lg p-2 xl:hidden '+(solid?'text-slate-800 hover:bg-slate-100':'text-white hover:bg-white/10')}><Menu size={24}/></button>
       </div>
-    </nav>
-  );
+    </div>
+    {drawer && <SideDrawer title="Navigation" onClose={()=>setDrawer(false)}>{close=><>
+      <div className="mb-4 flex items-center gap-3 border-b pb-4">
+        {siteSettings.logo && <img src={siteSettings.logo} alt="" className="h-10 w-10 rounded-full object-contain"/>}
+        <span className="font-semibold">{siteSettings.siteName}</span>
+      </div>
+      <div className="space-y-1" aria-label="Pages du site">
+        {links.map(([path,key,Icon])=><Link key={path} to={path} onClick={()=>{goTop();close();}} aria-current={pathname===path?'page':undefined}
+          className={drawerLink+(pathname===path?' bg-amber-100':'')}><Icon size={19}/>{t(key)}</Link>)}
+        {user && <Link to="/account" onClick={()=>{goTop();close();}} className={drawerLink}><UserRound size={19}/>Mon compte</Link>}
+        {isAdmin && <Link to="/admin" onClick={()=>{goTop();close();}} className={drawerLink}><LayoutDashboard size={19}/>{t('nav.admin')}</Link>}
+        {!user && <Link to="/login" onClick={()=>{goTop();close();}} className={drawerLink}><LogIn size={19}/>Connexion</Link>}
+        {user && <button onClick={()=>{signOut();close();}} className={drawerLink}><LogOut size={19}/>{t('nav.logout')}</button>}
+      </div>
+      <div className="mt-5 border-t pt-4"><p className="mb-2 text-sm font-semibold">{t('common.language')}</p>
+        <div className="flex flex-wrap gap-2">{languages.map(l=><button key={l.code} type="button" aria-pressed={lang===l.code}
+          onClick={()=>changeLang(l.code)} className={'flex items-center gap-2 rounded border px-2 py-1 text-sm '+(lang===l.code?'bg-amber-100':'bg-white')}>
+          <LanguageFlag code={l.code}/>{l.name}</button>)}</div></div>
+    </>}</SideDrawer>}
+  </nav>;
 }

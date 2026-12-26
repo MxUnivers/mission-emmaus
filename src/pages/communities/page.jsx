@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import { useState } from 'react';
@@ -26,11 +27,7 @@ function Communities() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['communities.hero']?.image || "https://readdy.ai/api/search-image?query=Diverse%20group%20of%20people%20in%20a%20modern%20church%20community%20gathering%2C%20warm%20golden%20lighting%2C%20smiling%20faces%2C%20fellowship%20and%20friendship%2C%20casual%20elegant%20attire%2C%20amber%20and%20warm%20tones%2C%20professional%20photography%2C%20shallow%20depth%20of%20field&width=1400&height=500&seq=communities-hero-1&orientation=landscape"}
-          alt="Communautés"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['communities.hero']?.image} alt={blocks['communities.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1
@@ -69,12 +66,12 @@ function Communities() {
                   key={community.id}
                   className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-lg transition-all"
                 >
-                  <div className="h-48 overflow-hidden">
-                    <img
+                  <div className="h-48 overflow-hidden bg-gradient-to-br from-emerald-900 to-amber-700">
+                    {community.image && <img
                       src={community.image}
                       alt={community.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
+                    />}
                   </div>
                   <div className="p-5 md:p-6">
                     <h3 className="font-semibold text-gray-900 mb-2 text-base">

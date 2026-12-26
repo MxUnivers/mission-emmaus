@@ -1,3 +1,4 @@
+import HeroBackground from '../../components/HeroBackground';
 import BlockDetails from '../../components/BlockDetails';
 import Pagination from '../../components/Pagination';
 import PageExtras from '../../components/PageExtras';
@@ -41,11 +42,7 @@ function Events() {
     <div>
       {/* Hero */}
       <section className="relative min-h-[320px] md:min-h-[420px] py-10 flex items-center justify-center overflow-hidden">
-        <img
-          src={blocks['events.hero']?.image || "https://readdy.ai/api/search-image?query=Colorful%20church%20event%20celebration%2C%20people%20gathering%20for%20Christian%20conference%2C%20warm%20festive%20lighting%2C%20decorated%20venue%2C%20joyful%20atmosphere%2C%20amber%20and%20gold%20tones%2C%20professional%20photography%20wide%20angle&width=1400&height=500&seq=events-hero-1&orientation=landscape"}
-          alt="Événements"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <HeroBackground src={blocks['events.hero']?.image} alt={blocks['events.hero']?.imageAlt || ''}/>
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/30 to-black/40"></div>
         <div className="relative z-10 text-center text-white px-4">
           <h1
@@ -112,12 +109,12 @@ function Events() {
                   className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-lg transition-all cursor-pointer"
                   onClick={() => handleNav(`/events/${event.id}`)}
                 >
-                  <div className="relative h-52 overflow-hidden">
-                    <img
+                  <div className="relative h-52 overflow-hidden bg-gradient-to-br from-emerald-900 to-amber-700">
+                    {event.image && <img
                       src={event.image}
                       alt={event.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
+                    />}
                     <div className="absolute top-4 left-4 bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-medium">
                       {getMonth(event.date)}
                     </div>
