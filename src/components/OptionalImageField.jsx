@@ -30,7 +30,7 @@ export function useImageDrafts(){
   return {files,select,clear,removeItem,resolve};
 }
 
-export default function OptionalImageField({label='Image',value='',onChange,file,onFile,onFileSelected,disabled=false}){
+export default function OptionalImageField({label='Image',name,value='',onChange,file,onFile,onFileSelected,disabled=false}){
   const [local,setLocal]=useState(''),[error,setError]=useState(''),[failed,setFailed]=useState(false);
   const input=useRef(null);
   useEffect(()=>{
@@ -48,7 +48,7 @@ export default function OptionalImageField({label='Image',value='',onChange,file
   }
   function clearFile(){onFile(null);if(input.current)input.current.value='';setError('');}
   return <fieldset className="space-y-2 rounded-lg border p-3"><legend className="px-2 font-semibold">{label} facultative</legend>
-    <label className="block text-sm">URL de l’image<input type="url" value={value} disabled={disabled}
+    <label className="block text-sm">URL de l’image<input name={name} type="url" value={value} disabled={disabled}
       className="mt-1 w-full rounded border p-2" onChange={e=>{clearFile();onChange(e.target.value);}}/></label>
     <label className="block text-sm">Choisir une image sur cet appareil<input ref={input} type="file" accept="image/*" disabled={disabled}
       className="mt-1 block w-full" onChange={e=>choose(e.target.files?.[0])}/></label>

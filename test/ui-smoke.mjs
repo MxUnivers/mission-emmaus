@@ -73,7 +73,7 @@ try {
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='upload.imagekit.io' && u.pathname==='/api/v1/files/upload'){
-      if(/filename="(?:program|page|gallery)\.png"/.test(route.request().postDataBuffer()?.toString('latin1') || '')){
+      if(/filename="(?:program|page|gallery|logo)\.png"/.test(route.request().postDataBuffer()?.toString('latin1') || '')){
         imageUploads++;
         return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({url:url+'/test-program.jpg'})});
       }
@@ -367,6 +367,13 @@ try {
   const mediaIds=()=>page.locator('section[id]').evaluateAll(nodes=>nodes.map(n=>n.id).filter(id=>['galerie','videos','evenements'].includes(id)));
   assert.deepEqual(await mediaIds(),['galerie','videos','evenements']);
   await page.goto(url+'/admin/settings');
+  const logoField=page.getByRole('group',{name:'Logo du site facultative'});
+  const logoUploads=imageUploads;
+  await logoField.locator('input[type=file]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:imageFixture});
+  await logoField.getByRole('img',{name:'Aperçu de l’image'}).waitFor();
+  assert.equal(imageUploads,logoUploads);
+  await logoField.getByRole('button',{name:'Retirer la sélection'}).click();
+  assert.equal(imageUploads,logoUploads);
   await page.locator('input[name=logo]').fill(url+'/test-program.jpg');
   const settingsEditorToken=await page.evaluate(()=>localStorage.getItem('emmaus_token'));
   const concurrentSettings=await fetch(process.env.VITE_API_URL+'/api/settings',{
@@ -378,12 +385,15 @@ try {
   await page.getByRole('dialog',{name:'Confirmer l’action'}).getByRole('button',{name:'Confirmer'}).click();
   await page.getByText('Paramètres rechargés.').waitFor();
   assert.equal(await page.locator('input[name=copyright]').inputValue(),'Modification concurrente');
-  await page.locator('input[name=logo]').fill(url+'/test-program.jpg');
+  await logoField.locator('input[type=file]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:imageFixture});
+  await logoField.getByRole('img',{name:'Aperçu de l’image'}).waitFor();
+  assert.equal(imageUploads,logoUploads);
   await page.locator('input[name=siteName]').fill('Mission Emmaüs test');
   await page.getByRole('button',{name:'Monter Événements'}).click();
   await page.getByRole('button',{name:'Monter Événements'}).click();
   await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
   await page.getByText('Paramètres enregistrés.').waitFor();
+  assert.equal(imageUploads,logoUploads+1);
   await page.goto(url+'/');
   await page.waitForFunction(()=>document.title==='Mission Emmaüs test');
   await page.waitForFunction(expected=>document.querySelector('link[rel="icon"]')?.href===expected,url+'/test-program.jpg');
